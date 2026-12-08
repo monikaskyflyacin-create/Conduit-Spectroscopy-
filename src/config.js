@@ -8,7 +8,7 @@
 
   Conduit.Config = Object.freeze({
     GAME_TITLE: 'CONDUIT SPECTROSCOPE',
-    VERSION: 'Phase 02 — Substation Menu & Navigation',
+    VERSION: 'Phase 03 — Relay Trench Environment',
     TOTAL_LEVELS: 5,
     STORAGE_KEY: 'conduit_spectroscope_progress_v1',
 

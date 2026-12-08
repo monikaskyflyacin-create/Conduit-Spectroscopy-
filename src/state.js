@@ -425,7 +425,7 @@
 
       this.session.elapsedTime += dt;
 
-      const { player, barriers, nodes, arenaBounds } = this.activeLevel;
+      const { player, barriers, nodes, arenaBounds, environment } = this.activeLevel;
       player.update(dt, input, arenaBounds);
 
       // Arena boundary sprite collision
@@ -443,6 +443,26 @@
         }
       }
 
+      // Solid spectroscope assembly collisions
+      if (environment) {
+        for (const spec of environment.spectroscopes) {
+          if (spec.solid && Conduit.Collision.resolveCircleCircle(player, spec)) {
+            spec.triggerCollisionFlash();
+            player.triggerCollisionFlash();
+            this.session.collisions += 1;
+          }
+        }
+
+        // Active elemental lock gate collisions
+        for (const lock of environment.locks) {
+          if (lock.active && Conduit.Collision.resolveCircleRect(player, lock)) {
+            lock.triggerCollisionFlash();
+            player.triggerCollisionFlash();
+            this.session.collisions += 1;
+          }
+        }
+      }
+
       // Spectrum node sprite collisions
       for (const node of nodes) {
         node.update(dt);
@@ -450,6 +470,19 @@
           node.collect();
           this.session.nodesCollected += 1;
           this.session.score += 250;
+        }
+      }
+
+      // Update relay trench environment & announce newly disengaged elemental locks
+      if (environment) {
+        const newlyUnlocked = environment.update(dt, this.session.nodesCollected);
+        if (newlyUnlocked.length > 0) {
+          const lock = newlyUnlocked[0];
+          this.showBanner(
+            `${lock.element} ELEMENTAL LOCK DISENGAGED — PASSAGE OPEN`,
+            lock.color,
+            2.4
+          );
         }
       }
 
@@ -720,12 +753,19 @@
 
     _renderArena(ctx) {
       if (!this.activeLevel) return;
-      const { arenaBounds, band, barriers, nodes, player } = this.activeLevel;
+      const { arenaBounds, band, barriers, nodes, player, environment } = this.activeLevel;
 
-      this._renderGrid(ctx, arenaBounds, band.color);
+      if (environment) {
+        environment.renderBase(ctx);
+      } else {
+        this._renderGrid(ctx, arenaBounds, band.color);
+      }
 
       for (const barrier of barriers) {
         barrier.render(ctx);
+      }
+      if (environment) {
+        environment.renderLocks(ctx);
       }
       for (const node of nodes) {
         node.render(ctx);

@@ -136,6 +136,32 @@
     },
 
     /**
+     * Resolves overlap between a moving circle sprite and a static circle obstacle.
+     * @returns {boolean} True if a collision occurred and was resolved.
+     */
+    resolveCircleCircle(circle, staticCircle) {
+      let dx = circle.x - staticCircle.x;
+      let dy = circle.y - staticCircle.y;
+      const minDist = circle.radius + staticCircle.radius;
+      const distSq = dx * dx + dy * dy;
+
+      if (distSq >= minDist * minDist) {
+        return false;
+      }
+
+      if (distSq > 1e-6) {
+        const dist = Math.sqrt(distSq);
+        const overlap = minDist - dist;
+        circle.x += (dx / dist) * overlap;
+        circle.y += (dy / dist) * overlap;
+      } else {
+        circle.x = staticCircle.x + minDist;
+      }
+
+      return true;
+    },
+
+    /**
      * Generic sprite collision check supporting 'circle' and 'rect' shapes.
      */
     checkSpriteCollision(a, b) {

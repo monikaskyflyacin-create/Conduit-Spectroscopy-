@@ -1,5 +1,5 @@
 /**
- * Five-Level Architecture, Progression Unlocking & Level Manager for Conduit Spectroscope.
+ * Five-Level Architecture, Reusable Environment Configuration & Progression Manager.
  */
 (function (global) {
   'use strict';
@@ -19,14 +19,33 @@
       barriers: [
         { x: 340, y: 180, width: 32, height: 220 },
         { x: 600, y: 360, width: 32, height: 240 },
-        { x: 840, y: 160, width: 32, height: 230 }
+        { x: 930, y: 80, width: 26, height: 230 },
+        { x: 930, y: 474, width: 26, height: 230 }
       ],
       nodes: [
         { x: 240, y: 200 },
         { x: 480, y: 520 },
         { x: 720, y: 220 },
-        { x: 1020, y: 392 }
-      ]
+        { x: 1060, y: 392 }
+      ],
+      environment: {
+        channels: [
+          { points: [{ x: 60, y: 392 }, { x: 1140, y: 392 }], width: 22, flowSpeed: 65 },
+          { points: [{ x: 240, y: 200 }, { x: 240, y: 392 }, { x: 480, y: 392 }, { x: 480, y: 520 }], width: 14, flowSpeed: 55 },
+          { points: [{ x: 720, y: 220 }, { x: 720, y: 392 }], width: 14, flowSpeed: 55 }
+        ],
+        conduits: [
+          { x1: 36, y1: 106, x2: 1164, y2: 106, thickness: 8, speed: 0.38 },
+          { x1: 36, y1: 678, x2: 1164, y2: 678, thickness: 8, speed: 0.44 }
+        ],
+        spectroscopes: [
+          { x: 475, y: 220, radius: 26, sweepSpeed: 0.75, solid: true, label: 'SPEC-A1' },
+          { x: 745, y: 520, radius: 26, sweepSpeed: -0.75, solid: true, label: 'SPEC-A2' }
+        ],
+        locks: [
+          { x: 930, y: 310, width: 26, height: 164, element: 'CYAN', unlockAtNodes: 3 }
+        ]
+      }
     },
     {
       number: 2,
@@ -42,7 +61,8 @@
         { x: 260, y: 510, width: 28, height: 160 },
         { x: 520, y: 240, width: 200, height: 28 },
         { x: 520, y: 480, width: 200, height: 28 },
-        { x: 880, y: 150, width: 28, height: 420 }
+        { x: 880, y: 80, width: 28, height: 230 },
+        { x: 880, y: 474, width: 28, height: 230 }
       ],
       nodes: [
         { x: 140, y: 590 },
@@ -50,7 +70,25 @@
         { x: 620, y: 160 },
         { x: 620, y: 600 },
         { x: 1050, y: 375 }
-      ]
+      ],
+      environment: {
+        channels: [
+          { points: [{ x: 140, y: 170 }, { x: 140, y: 465 }, { x: 410, y: 465 }, { x: 410, y: 375 }, { x: 1050, y: 375 }], width: 18, flowSpeed: 72 },
+          { points: [{ x: 620, y: 160 }, { x: 780, y: 160 }, { x: 780, y: 600 }, { x: 620, y: 600 }], width: 14, flowSpeed: 60 }
+        ],
+        conduits: [
+          { x1: 36, y1: 104, x2: 1164, y2: 104, thickness: 8, speed: 0.5 },
+          { x1: 36, y1: 680, x2: 1164, y2: 680, thickness: 8, speed: 0.42 },
+          { x1: 420, y1: 104, x2: 420, y2: 680, thickness: 6, speed: 0.35 }
+        ],
+        spectroscopes: [
+          { x: 620, y: 375, radius: 28, sweepSpeed: 0.9, solid: true, label: 'SPEC-B1' },
+          { x: 150, y: 375, radius: 24, sweepSpeed: -0.7, solid: true, label: 'SPEC-B2' }
+        ],
+        locks: [
+          { x: 880, y: 310, width: 28, height: 164, element: 'EMERALD', unlockAtNodes: 4 }
+        ]
+      }
     },
     {
       number: 3,
@@ -75,7 +113,26 @@
         { x: 140, y: 620 },
         { x: 1060, y: 620 },
         { x: 600, y: 150 }
-      ]
+      ],
+      environment: {
+        channels: [
+          { points: [{ x: 140, y: 150 }, { x: 1060, y: 150 }, { x: 1060, y: 620 }, { x: 140, y: 620 }, { x: 140, y: 150 }], width: 16, flowSpeed: 76 },
+          { points: [{ x: 600, y: 150 }, { x: 600, y: 620 }], width: 18, flowSpeed: 68 },
+          { points: [{ x: 140, y: 392 }, { x: 1060, y: 392 }], width: 16, flowSpeed: 68 }
+        ],
+        conduits: [
+          { x1: 36, y1: 106, x2: 1164, y2: 106, thickness: 9, speed: 0.52 },
+          { x1: 36, y1: 678, x2: 1164, y2: 678, thickness: 9, speed: 0.52 }
+        ],
+        spectroscopes: [
+          { x: 380, y: 392, radius: 25, sweepSpeed: 1.0, solid: true, label: 'SPEC-C1' },
+          { x: 820, y: 392, radius: 25, sweepSpeed: -1.0, solid: true, label: 'SPEC-C2' }
+        ],
+        locks: [
+          { x: 550, y: 240, width: 100, height: 24, element: 'AMBER', unlockAtNodes: 2 },
+          { x: 550, y: 520, width: 100, height: 24, element: 'AMBER', unlockAtNodes: 2 }
+        ]
+      }
     },
     {
       number: 4,
@@ -87,11 +144,11 @@
       parTime: 40,
       spawn: { x: 110, y: 610 },
       barriers: [
-        { x: 220, y: 200, width: 26, height: 480 },
-        { x: 410, y: 100, width: 26, height: 450 },
-        { x: 600, y: 230, width: 26, height: 450 },
-        { x: 790, y: 100, width: 26, height: 450 },
-        { x: 980, y: 230, width: 26, height: 450 }
+        { x: 220, y: 200, width: 26, height: 504 },
+        { x: 410, y: 80, width: 26, height: 470 },
+        { x: 600, y: 230, width: 26, height: 474 },
+        { x: 790, y: 80, width: 26, height: 470 },
+        { x: 980, y: 230, width: 26, height: 474 }
       ],
       nodes: [
         { x: 110, y: 160 },
@@ -100,7 +157,40 @@
         { x: 695, y: 610 },
         { x: 885, y: 160 },
         { x: 1090, y: 610 }
-      ]
+      ],
+      environment: {
+        channels: [
+          {
+            points: [
+              { x: 110, y: 610 },
+              { x: 110, y: 140 },
+              { x: 315, y: 140 },
+              { x: 315, y: 610 },
+              { x: 505, y: 610 },
+              { x: 505, y: 140 },
+              { x: 695, y: 140 },
+              { x: 695, y: 610 },
+              { x: 885, y: 610 },
+              { x: 885, y: 140 },
+              { x: 1090, y: 140 },
+              { x: 1090, y: 610 }
+            ],
+            width: 16,
+            flowSpeed: 88
+          }
+        ],
+        conduits: [
+          { x1: 36, y1: 102, x2: 1164, y2: 102, thickness: 9, speed: 0.62 },
+          { x1: 36, y1: 682, x2: 1164, y2: 682, thickness: 9, speed: 0.62 }
+        ],
+        spectroscopes: [
+          { x: 315, y: 392, radius: 22, sweepSpeed: 1.15, solid: false, label: 'SPEC-D1' },
+          { x: 695, y: 392, radius: 22, sweepSpeed: -1.15, solid: false, label: 'SPEC-D2' }
+        ],
+        locks: [
+          { x: 980, y: 80, width: 26, height: 150, element: 'CRIMSON', unlockAtNodes: 5 }
+        ]
+      }
     },
     {
       number: 5,
@@ -123,11 +213,34 @@
         { x: 180, y: 150 },
         { x: 180, y: 630 },
         { x: 600, y: 150 },
-        { x: 600, y: 392 },
         { x: 600, y: 630 },
         { x: 1030, y: 150 },
-        { x: 1030, y: 630 }
-      ]
+        { x: 1030, y: 630 },
+        { x: 600, y: 392 }
+      ],
+      environment: {
+        channels: [
+          { points: [{ x: 180, y: 150 }, { x: 1030, y: 150 }, { x: 1030, y: 630 }, { x: 180, y: 630 }, { x: 180, y: 150 }], width: 18, flowSpeed: 94 },
+          { points: [{ x: 120, y: 392 }, { x: 1080, y: 392 }], width: 20, flowSpeed: 84 },
+          { points: [{ x: 600, y: 150 }, { x: 600, y: 630 }], width: 20, flowSpeed: 84 }
+        ],
+        conduits: [
+          { x1: 36, y1: 104, x2: 1164, y2: 104, thickness: 10, speed: 0.72 },
+          { x1: 36, y1: 680, x2: 1164, y2: 680, thickness: 10, speed: 0.72 },
+          { x1: 36, y1: 104, x2: 36, y2: 680, thickness: 8, speed: 0.55 },
+          { x1: 1164, y1: 104, x2: 1164, y2: 680, thickness: 8, speed: 0.55 }
+        ],
+        spectroscopes: [
+          { x: 405, y: 220, radius: 24, sweepSpeed: 1.25, solid: true, label: 'SPEC-E1' },
+          { x: 795, y: 220, radius: 24, sweepSpeed: -1.25, solid: true, label: 'SPEC-E2' },
+          { x: 405, y: 564, radius: 24, sweepSpeed: -1.25, solid: true, label: 'SPEC-E3' },
+          { x: 795, y: 564, radius: 24, sweepSpeed: 1.25, solid: true, label: 'SPEC-E4' }
+        ],
+        locks: [
+          { x: 500, y: 294, width: 24, height: 196, element: 'VIOLET', unlockAtNodes: 6 },
+          { x: 676, y: 294, width: 24, height: 196, element: 'VIOLET', unlockAtNodes: 6 }
+        ]
+      }
     }
   ];
 
@@ -271,7 +384,7 @@
     }
 
     /**
-     * Builds runtime entities and arena bounds for the requested level (1..5).
+     * Builds runtime entities, arena bounds, and reusable relay trench environment for level (1..5).
      * @param {number} levelNumber
      */
     loadLevel(levelNumber) {
@@ -298,10 +411,28 @@
         (n, idx) => new Conduit.SpectrumNode(`node-${def.number}-${idx}`, n.x, n.y, band.color)
       );
 
+      // Build reusable relay trench environment from level blueprint
+      const envCfg = def.environment || {};
+      const environment = new Conduit.RelayTrenchEnvironment(arenaBounds, band.color, envCfg);
+
+      environment.channels = (envCfg.channels || []).map(
+        (ch) => new Conduit.EnergyChannel({ ...ch, color: ch.color || band.color })
+      );
+      environment.conduits = (envCfg.conduits || []).map(
+        (c) => new Conduit.PlasmaConduit({ ...c, color: c.color || band.color })
+      );
+      environment.spectroscopes = (envCfg.spectroscopes || []).map(
+        (s) => new Conduit.SpectroscopeAssembly({ ...s, color: s.color || band.color })
+      );
+      environment.locks = (envCfg.locks || []).map(
+        (lk) => new Conduit.ElementalLock({ ...lk, color: lk.color || band.color })
+      );
+
       return {
         config: def,
         band,
         arenaBounds,
+        environment,
         player,
         barriers,
         nodes
