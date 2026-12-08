@@ -76,19 +76,27 @@
 
       // Center Telemetry Metrics
       const slotsDone = session.slotsTotal > 0 && session.slotsMatched >= session.slotsTotal;
-      this._renderMetric(ctx, 235, 'NODES', `${session.nodesCollected}/${session.nodesTotal}`, bandColor);
+      const bandsDone = session.bandsTotal > 0 && session.bandsAligned >= session.bandsTotal;
+      this._renderMetric(ctx, 218, 'NODES', `${session.nodesCollected}/${session.nodesTotal}`, bandColor);
       this._renderMetric(
         ctx,
-        325,
+        292,
         'SLOTS',
         `${session.slotsMatched || 0}/${session.slotsTotal || 0}`,
         slotsDone ? Conduit.Config.COLORS.ACCENT_EMERALD : '#cbd5e1'
       );
-      this._renderMetric(ctx, 415, 'SCORE', `${session.score}`, '#f8fafc');
-      this._renderMetric(ctx, 510, 'TIME', `${session.elapsedTime.toFixed(1)}s`, '#f8fafc');
       this._renderMetric(
         ctx,
-        595,
+        366,
+        'ALIGN',
+        `${session.bandsAligned || 0}/${session.bandsTotal || 0}`,
+        bandsDone ? Conduit.Config.COLORS.ACCENT_EMERALD : Conduit.Config.COLORS.ACCENT_CYAN
+      );
+      this._renderMetric(ctx, 446, 'SCORE', `${session.score}`, '#f8fafc');
+      this._renderMetric(ctx, 530, 'TIME', `${session.elapsedTime.toFixed(1)}s`, '#f8fafc');
+      this._renderMetric(
+        ctx,
+        610,
         'COLLISIONS',
         `${session.collisions}`,
         session.collisions > 0 ? Conduit.Config.COLORS.ACCENT_AMBER : '#94a3b8'
@@ -97,11 +105,11 @@
       // Integrity Bar
       ctx.fillStyle = Conduit.Config.COLORS.TEXT_SECONDARY;
       ctx.font = '600 11px "Segoe UI", system-ui, sans-serif';
-      ctx.fillText('INTEGRITY', 710, 20);
+      ctx.fillText('INTEGRITY', 715, 20);
 
-      const barX = 710;
+      const barX = 715;
       const barY = 33;
-      const barW = 130;
+      const barW = 120;
       const barH = 12;
       const pct = Math.max(0, Math.min(1, session.integrity / Conduit.Config.PLAYER.MAX_INTEGRITY));
 

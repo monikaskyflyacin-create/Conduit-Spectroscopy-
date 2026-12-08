@@ -32,9 +32,10 @@
      * Updates all animated environment elements and checks lock states.
      * @param {number} dt
      * @param {number} nodesCollected
+     * @param {Array} [barriers]
      * @returns {Conduit.ElementalLock[]} Newly unlocked locks this tick.
      */
-    update(dt, nodesCollected) {
+    update(dt, nodesCollected, barriers) {
       this.phase += dt;
       const newlyUnlocked = [];
 
@@ -44,20 +45,25 @@
       for (const conduit of this.conduits) {
         conduit.update(dt);
       }
-      for (const spec of this.spectroscopes) {
-        spec.update(dt);
-      }
       for (const lock of this.locks) {
         if (lock.update(dt, nodesCollected)) {
           newlyUnlocked.push(lock);
         }
       }
 
+      const activeObstacles = [...(barriers || [])];
+      for (const lock of this.locks) {
+        if (lock.active) activeObstacles.push(lock);
+      }
+      for (const spec of this.spectroscopes) {
+        spec.update(dt, this.bounds, activeObstacles);
+      }
+
       return newlyUnlocked;
     }
 
     /**
-     * Renders the recessed trench floor, channels, conduits, spectroscopes, and locks.
+     * Renders the recessed trench floor, channels, conduits, and spectroscope housings.
      * @param {CanvasRenderingContext2D} ctx
      */
     renderBase(ctx) {
@@ -69,7 +75,17 @@
         conduit.render(ctx);
       }
       for (const spec of this.spectroscopes) {
-        spec.render(ctx);
+        spec.renderBase(ctx);
+      }
+    }
+
+    /**
+     * Renders real-time dispersed light bands, receptors, and interactive prism handles.
+     * @param {CanvasRenderingContext2D} ctx
+     */
+    renderBeams(ctx) {
+      for (const spec of this.spectroscopes) {
+        spec.renderBeams(ctx);
       }
     }
 
@@ -327,112 +343,6 @@
   }
 
   /**
-   * Optical Spectroscope Assembly with rotating lens array and spectral sweep beam.
-   * Can optionally act as a solid circular obstacle (solid: true).
-   */
-  class SpectroscopeAssembly {
-    /**
-     * @param {{ x:number, y:number, radius?:number, color?:string, sweepSpeed?:number, solid?:boolean, label?:string }} opts
-     */
-    constructor(opts) {
-      this.tag = 'spectroscope';
-      this.shape = 'circle';
-      this.x = opts.x;
-      this.y = opts.y;
-      this.radius = opts.radius || 28;
-      this.color = opts.color || Conduit.Config.COLORS.ACCENT_CYAN;
-      this.sweepSpeed = opts.sweepSpeed !== undefined ? opts.sweepSpeed : 0.7;
-      this.solid = opts.solid !== false;
-      this.label = opts.label || 'SPEC';
-      this.angle = opts.initialAngle || 0;
-      this.hitFlash = 0;
-      this.active = true;
-    }
-
-    triggerCollisionFlash() {
-      this.hitFlash = 1;
-    }
-
-    update(dt) {
-      this.angle += this.sweepSpeed * dt;
-      if (this.hitFlash > 0) {
-        this.hitFlash = Math.max(0, this.hitFlash - dt * 4);
-      }
-    }
-
-    /** @param {CanvasRenderingContext2D} ctx */
-    render(ctx) {
-      ctx.save();
-      ctx.translate(this.x, this.y);
-
-      // Sweeping spectral dispersion cone
-      ctx.save();
-      ctx.rotate(this.angle);
-      const coneLen = this.radius * 3.2;
-      const beamGrad = ctx.createRadialGradient(0, 0, this.radius * 0.4, 0, 0, coneLen);
-      beamGrad.addColorStop(0, this.color);
-      beamGrad.addColorStop(1, 'rgba(0,0,0,0)');
-      ctx.globalAlpha = 0.16;
-      ctx.fillStyle = beamGrad;
-      ctx.beginPath();
-      ctx.moveTo(0, 0);
-      ctx.arc(0, 0, coneLen, -0.26, 0.26);
-      ctx.closePath();
-      ctx.fill();
-      ctx.restore();
-
-      // Base mounting plate
-      ctx.beginPath();
-      ctx.arc(0, 0, this.radius + 5, 0, Math.PI * 2);
-      ctx.fillStyle = '#0d1527';
-      ctx.fill();
-      ctx.lineWidth = 1.5;
-      ctx.strokeStyle = '#253759';
-      ctx.stroke();
-
-      // Rotating segmented prism ring
-      ctx.save();
-      ctx.rotate(-this.angle * 1.4);
-      ctx.strokeStyle = this.hitFlash > 0 ? '#fb7185' : this.color;
-      ctx.lineWidth = 2.5;
-      for (let i = 0; i < 4; i++) {
-        const a0 = (i * Math.PI) / 2 + 0.18;
-        const a1 = ((i + 1) * Math.PI) / 2 - 0.18;
-        ctx.beginPath();
-        ctx.arc(0, 0, this.radius - 3, a0, a1);
-        ctx.stroke();
-      }
-      ctx.restore();
-
-      // Central prism core
-      ctx.beginPath();
-      ctx.arc(0, 0, this.radius * 0.55, 0, Math.PI * 2);
-      ctx.fillStyle = '#111d36';
-      ctx.fill();
-      ctx.lineWidth = 2;
-      ctx.strokeStyle = this.hitFlash > 0 ? '#fb7185' : this.color;
-      ctx.stroke();
-
-      // Optical lens jewel
-      ctx.beginPath();
-      ctx.arc(0, 0, 5, 0, Math.PI * 2);
-      ctx.fillStyle = '#f8fafc';
-      ctx.shadowColor = this.color;
-      ctx.shadowBlur = 10;
-      ctx.fill();
-      ctx.shadowBlur = 0;
-
-      // Label tag
-      ctx.textAlign = 'center';
-      ctx.fillStyle = '#94a3b8';
-      ctx.font = '700 9px "Segoe UI", system-ui, sans-serif';
-      ctx.fillText(this.label, 0, this.radius + 16);
-
-      ctx.restore();
-    }
-  }
-
-  /**
    * Elemental Lock Gate: seals a trench passage until a threshold of nodes is calibrated.
    * Acts as a solid rect collider while locked, then retracts smoothly when unlocked.
    */
@@ -554,6 +464,5 @@
   Conduit.RelayTrenchEnvironment = RelayTrenchEnvironment;
   Conduit.EnergyChannel = EnergyChannel;
   Conduit.PlasmaConduit = PlasmaConduit;
-  Conduit.SpectroscopeAssembly = SpectroscopeAssembly;
   Conduit.ElementalLock = ElementalLock;
 })(window);

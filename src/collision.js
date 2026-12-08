@@ -177,6 +177,97 @@
         return this.circleRectIntersects(b, a);
       }
       return this.rectIntersects(a, b);
+    },
+
+    /**
+     * Shortest distance from point (px, py) to line segment (x1, y1)-(x2, y2).
+     */
+    pointToSegmentDistance(px, py, x1, y1, x2, y2) {
+      const dx = x2 - x1;
+      const dy = y2 - y1;
+      const lenSq = dx * dx + dy * dy;
+      if (lenSq <= 1e-6) return Math.hypot(px - x1, py - y1);
+      const t = Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / lenSq));
+      return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
+    },
+
+    /**
+     * Ray vs AABB intersection distance using slab method.
+     * @returns {number|null} Distance t > 0 along unit ray (dx, dy), or null if no hit.
+     */
+    rayRectIntersect(ox, oy, dx, dy, rect) {
+      const invX = Math.abs(dx) > 1e-8 ? 1 / dx : Infinity;
+      const invY = Math.abs(dy) > 1e-8 ? 1 / dy : Infinity;
+
+      const t1 = (rect.x - ox) * invX;
+      const t2 = (rect.x + rect.width - ox) * invX;
+      const t3 = (rect.y - oy) * invY;
+      const t4 = (rect.y + rect.height - oy) * invY;
+
+      const tmin = Math.max(Math.min(t1, t2), Math.min(t3, t4));
+      const tmax = Math.min(Math.max(t1, t2), Math.max(t3, t4));
+
+      if (tmax < 0 || tmin > tmax) return null;
+      const hitT = tmin > 1e-3 ? tmin : tmax;
+      return hitT > 1e-3 ? hitT : null;
+    },
+
+    /**
+     * Casts a light ray inside arenaBounds against solid rectangular obstacles.
+     * @returns {{ endX: number, endY: number, dist: number, hitWall: boolean }}
+     */
+    raycastArena(ox, oy, angle, maxDist, arenaBounds, obstacles) {
+      const dx = Math.cos(angle);
+      const dy = Math.sin(angle);
+      let bestDist = maxDist;
+      let hitWall = false;
+
+      // Arena boundary clip
+      if (dx > 1e-6) {
+        const t = (arenaBounds.x + arenaBounds.width - ox) / dx;
+        if (t > 0 && t < bestDist) {
+          bestDist = t;
+          hitWall = true;
+        }
+      } else if (dx < -1e-6) {
+        const t = (arenaBounds.x - ox) / dx;
+        if (t > 0 && t < bestDist) {
+          bestDist = t;
+          hitWall = true;
+        }
+      }
+
+      if (dy > 1e-6) {
+        const t = (arenaBounds.y + arenaBounds.height - oy) / dy;
+        if (t > 0 && t < bestDist) {
+          bestDist = t;
+          hitWall = true;
+        }
+      } else if (dy < -1e-6) {
+        const t = (arenaBounds.y - oy) / dy;
+        if (t > 0 && t < bestDist) {
+          bestDist = t;
+          hitWall = true;
+        }
+      }
+
+      // Solid rectangle obstacles (barriers + active elemental locks)
+      if (obstacles) {
+        for (const rect of obstacles) {
+          const t = this.rayRectIntersect(ox, oy, dx, dy, rect);
+          if (t !== null && t < bestDist) {
+            bestDist = t;
+            hitWall = true;
+          }
+        }
+      }
+
+      return {
+        endX: ox + dx * bestDist,
+        endY: oy + dy * bestDist,
+        dist: bestDist,
+        hitWall
+      };
     }
   };
 

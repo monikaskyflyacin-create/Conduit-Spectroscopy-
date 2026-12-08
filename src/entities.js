@@ -62,7 +62,7 @@
      * @param {number} dt
      * @param {Conduit.InputManager} input
      * @param {{ x: number, y: number, width: number, height: number }} arenaBounds
-     * @param {{ lockKeyboardMove?: boolean }} [options]
+     * @param {{ lockKeyboardMove?: boolean, lockArrows?: boolean }} [options]
      */
     update(dt, input, arenaBounds, options) {
       if (this.hitFlash > 0) {
@@ -70,7 +70,8 @@
       }
 
       const lockMove = Boolean(options && options.lockKeyboardMove);
-      const move = lockMove ? { x: 0, y: 0 } : input.getMovementVector();
+      const allowArrows = !(options && options.lockArrows);
+      const move = lockMove ? { x: 0, y: 0 } : input.getMovementVector(allowArrows);
 
       // Keyboard movement overrides active mouse waypoint
       if (move.x !== 0 || move.y !== 0) {

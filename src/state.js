@@ -28,6 +28,8 @@
         nodesTotal: 0,
         slotsMatched: 0,
         slotsTotal: 0,
+        bandsAligned: 0,
+        bandsTotal: 0,
         integrity: Conduit.Config.PLAYER.MAX_INTEGRITY,
         unlockedNewSector: false
       };
@@ -108,6 +110,8 @@
       this.session.nodesTotal = loaded.nodes.length;
       this.session.slotsMatched = 0;
       this.session.slotsTotal = (loaded.slots || []).length;
+      this.session.bandsAligned = 0;
+      this.session.bandsTotal = 0;
       this.session.integrity = loaded.player.integrity;
       this.session.unlockedNewSector = false;
 
@@ -451,7 +455,8 @@
 
       const { player, barriers, nodes, arenaBounds, environment } = this.activeLevel;
       player.update(dt, input, arenaBounds, {
-        lockKeyboardMove: this.interaction.isBlockGrabbedByKeyboard()
+        lockKeyboardMove: this.interaction.isBlockGrabbedByKeyboard(),
+        lockArrows: this.interaction.isSpectroscopeTuning()
       });
 
       // Arena boundary sprite collision
@@ -501,7 +506,7 @@
 
       // Update relay trench environment & announce newly disengaged elemental locks
       if (environment) {
-        const newlyUnlocked = environment.update(dt, this.session.nodesCollected);
+        const newlyUnlocked = environment.update(dt, this.session.nodesCollected, barriers);
         if (newlyUnlocked.length > 0) {
           const lock = newlyUnlocked[0];
           this.showBanner(
@@ -804,6 +809,7 @@
       }
       if (environment) {
         environment.renderLocks(ctx);
+        environment.renderBeams(ctx);
       }
       for (const node of nodes) {
         node.render(ctx);
@@ -1152,12 +1158,12 @@
 
       const sections = [
         {
-          title: '01 // PROBE & OBJECT CONTROLS',
+          title: '01 // PROBE, POLARITY & SPECTROSCOPE CONTROLS',
           color: Conduit.Config.COLORS.ACCENT_CYAN,
           lines: [
-            '• Probe Control: W A S D or Arrow Keys to pilot; Left-Click empty trench floor to auto-navigate.',
-            '• Polarity Blocks: Drag & drop with Mouse, or press Tab to select + Space to grab/move/place.',
-            '• Assemblies & Actions: Click or press [F] near Spectroscopes to rotate; P/Esc Pause, R Restart.'
+            '• Probe & Polarity: W A S D moves probe; drag Polarity Blocks or Tab+Space to snap into Slots.',
+            '• Spectroscope Dispersion: Drag housing along rail, drag Axis/Band orbs, or press [V] to select.',
+            '• Fine Tuning: With Spectroscope selected, use [←/→] Align, [↑/↓] Pos/Offset, [-/=] Spread, [1-4] Band.'
           ]
         },
         {

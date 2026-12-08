@@ -126,16 +126,18 @@
 
     /**
      * Returns normalized 2D movement vector from WASD / Arrow keys.
+     * @param {boolean} [allowArrows=true]
      * @returns {{ x: number, y: number }}
      */
-    getMovementVector() {
+    getMovementVector(allowArrows) {
+      const useArrows = allowArrows !== false;
       let x = 0;
       let y = 0;
 
-      if (this.isKeyDown('KeyA') || this.isKeyDown('ArrowLeft')) x -= 1;
-      if (this.isKeyDown('KeyD') || this.isKeyDown('ArrowRight')) x += 1;
-      if (this.isKeyDown('KeyW') || this.isKeyDown('ArrowUp')) y -= 1;
-      if (this.isKeyDown('KeyS') || this.isKeyDown('ArrowDown')) y += 1;
+      if (this.isKeyDown('KeyA') || (useArrows && this.isKeyDown('ArrowLeft'))) x -= 1;
+      if (this.isKeyDown('KeyD') || (useArrows && this.isKeyDown('ArrowRight'))) x += 1;
+      if (this.isKeyDown('KeyW') || (useArrows && this.isKeyDown('ArrowUp'))) y -= 1;
+      if (this.isKeyDown('KeyS') || (useArrows && this.isKeyDown('ArrowDown'))) y += 1;
 
       if (x !== 0 && y !== 0) {
         const inv = 1 / Math.SQRT2;

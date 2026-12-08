@@ -47,8 +47,36 @@
           { x1: 36, y1: 678, x2: 1164, y2: 678, thickness: 8, speed: 0.44 }
         ],
         spectroscopes: [
-          { x: 475, y: 220, radius: 26, sweepSpeed: 0.75, solid: true, label: 'SPEC-A1' },
-          { x: 745, y: 520, radius: 26, sweepSpeed: -0.75, solid: true, label: 'SPEC-A2' }
+          {
+            x: 475,
+            y: 220,
+            radius: 26,
+            angle: 0.36,
+            spread: 0.24,
+            solid: true,
+            label: 'SPEC-A1',
+            rail: { axis: 'x', minX: 410, maxX: 550 },
+            bands: [
+              { bandIndex: 0, angleOffset: 0.08, lateralOffset: -8, target: { x: 780, y: 145 } },
+              { bandIndex: 1, angleOffset: 0, lateralOffset: 0, target: { x: 820, y: 220 } },
+              { bandIndex: 2, angleOffset: -0.08, lateralOffset: 8, target: { x: 780, y: 295 } }
+            ]
+          },
+          {
+            x: 745,
+            y: 520,
+            radius: 26,
+            angle: Math.PI - 0.3,
+            spread: 0.22,
+            solid: true,
+            label: 'SPEC-A2',
+            rail: { axis: 'y', minY: 450, maxY: 590 },
+            bands: [
+              { bandIndex: 0, angleOffset: -0.06, lateralOffset: -6, target: { x: 420, y: 455 } },
+              { bandIndex: 2, angleOffset: 0, lateralOffset: 0, target: { x: 390, y: 520 } },
+              { bandIndex: 4, angleOffset: 0.06, lateralOffset: 6, target: { x: 420, y: 585 } }
+            ]
+          }
         ],
         locks: [
           { x: 930, y: 310, width: 26, height: 164, element: 'CYAN', unlockAtNodes: 3 }
@@ -98,8 +126,35 @@
           { x1: 420, y1: 104, x2: 420, y2: 680, thickness: 6, speed: 0.35 }
         ],
         spectroscopes: [
-          { x: 620, y: 375, radius: 28, sweepSpeed: 0.9, solid: true, label: 'SPEC-B1' },
-          { x: 150, y: 375, radius: 24, sweepSpeed: -0.7, solid: true, label: 'SPEC-B2' }
+          {
+            x: 620,
+            y: 375,
+            radius: 28,
+            angle: 0.34,
+            spread: 0.26,
+            solid: true,
+            label: 'SPEC-B1',
+            rail: { axis: 'x', minX: 495, maxX: 745 },
+            bands: [
+              { bandIndex: 1, angleOffset: 0.06, lateralOffset: -8, target: { x: 830, y: 315 } },
+              { bandIndex: 0, angleOffset: 0, lateralOffset: 0, target: { x: 845, y: 375 } },
+              { bandIndex: 2, angleOffset: -0.06, lateralOffset: 8, target: { x: 830, y: 435 } }
+            ]
+          },
+          {
+            x: 150,
+            y: 375,
+            radius: 24,
+            angle: -0.28,
+            spread: 0.24,
+            solid: true,
+            label: 'SPEC-B2',
+            rail: { axis: 'y', minY: 260, maxY: 490 },
+            bands: [
+              { bandIndex: 1, angleOffset: -0.05, lateralOffset: -6, target: { x: 225, y: 315 } },
+              { bandIndex: 3, angleOffset: 0.05, lateralOffset: 6, target: { x: 225, y: 435 } }
+            ]
+          }
         ],
         locks: [
           { x: 880, y: 310, width: 28, height: 164, element: 'EMERALD', unlockAtNodes: 4 }
@@ -151,8 +206,36 @@
           { x1: 36, y1: 678, x2: 1164, y2: 678, thickness: 9, speed: 0.52 }
         ],
         spectroscopes: [
-          { x: 380, y: 392, radius: 25, sweepSpeed: 1.0, solid: true, label: 'SPEC-C1' },
-          { x: 820, y: 392, radius: 25, sweepSpeed: -1.0, solid: true, label: 'SPEC-C2' }
+          {
+            x: 380,
+            y: 392,
+            radius: 25,
+            angle: Math.PI + 0.25,
+            spread: 0.25,
+            solid: true,
+            label: 'SPEC-C1',
+            rail: { axis: 'y', minY: 310, maxY: 470 },
+            bands: [
+              { bandIndex: 2, angleOffset: 0, lateralOffset: -6, target: { x: 315, y: 340 } },
+              { bandIndex: 0, angleOffset: 0.05, lateralOffset: 0, target: { x: 315, y: 392 } },
+              { bandIndex: 1, angleOffset: -0.05, lateralOffset: 6, target: { x: 315, y: 444 } }
+            ]
+          },
+          {
+            x: 820,
+            y: 392,
+            radius: 25,
+            angle: -0.25,
+            spread: 0.25,
+            solid: true,
+            label: 'SPEC-C2',
+            rail: { axis: 'y', minY: 310, maxY: 470 },
+            bands: [
+              { bandIndex: 2, angleOffset: 0, lateralOffset: -6, target: { x: 885, y: 340 } },
+              { bandIndex: 3, angleOffset: -0.05, lateralOffset: 0, target: { x: 885, y: 392 } },
+              { bandIndex: 4, angleOffset: 0.05, lateralOffset: 6, target: { x: 885, y: 444 } }
+            ]
+          }
         ],
         locks: [
           { x: 550, y: 240, width: 100, height: 24, element: 'AMBER', unlockAtNodes: 2 },
@@ -220,8 +303,36 @@
           { x1: 36, y1: 682, x2: 1164, y2: 682, thickness: 9, speed: 0.62 }
         ],
         spectroscopes: [
-          { x: 315, y: 392, radius: 22, sweepSpeed: 1.15, solid: false, label: 'SPEC-D1' },
-          { x: 695, y: 392, radius: 22, sweepSpeed: -1.15, solid: false, label: 'SPEC-D2' }
+          {
+            x: 328,
+            y: 392,
+            radius: 22,
+            angle: -Math.PI * 0.5 + 0.32,
+            spread: 0.24,
+            solid: false,
+            label: 'SPEC-D1',
+            rail: { axis: 'y', minY: 295, maxY: 505 },
+            bands: [
+              { bandIndex: 3, angleOffset: -0.05, lateralOffset: -6, target: { x: 278, y: 180 } },
+              { bandIndex: 2, angleOffset: 0, lateralOffset: 0, target: { x: 328, y: 160 } },
+              { bandIndex: 0, angleOffset: 0.05, lateralOffset: 6, target: { x: 378, y: 180 } }
+            ]
+          },
+          {
+            x: 708,
+            y: 392,
+            radius: 22,
+            angle: Math.PI * 0.5 - 0.32,
+            spread: 0.24,
+            solid: false,
+            label: 'SPEC-D2',
+            rail: { axis: 'y', minY: 295, maxY: 505 },
+            bands: [
+              { bandIndex: 3, angleOffset: 0.05, lateralOffset: -6, target: { x: 658, y: 580 } },
+              { bandIndex: 4, angleOffset: 0, lateralOffset: 0, target: { x: 708, y: 600 } },
+              { bandIndex: 1, angleOffset: -0.05, lateralOffset: 6, target: { x: 758, y: 580 } }
+            ]
+          }
         ],
         locks: [
           { x: 980, y: 80, width: 26, height: 150, element: 'CRIMSON', unlockAtNodes: 5 }
@@ -279,10 +390,64 @@
           { x1: 1164, y1: 104, x2: 1164, y2: 680, thickness: 8, speed: 0.55 }
         ],
         spectroscopes: [
-          { x: 405, y: 220, radius: 24, sweepSpeed: 1.25, solid: true, label: 'SPEC-E1' },
-          { x: 795, y: 220, radius: 24, sweepSpeed: -1.25, solid: true, label: 'SPEC-E2' },
-          { x: 405, y: 564, radius: 24, sweepSpeed: -1.25, solid: true, label: 'SPEC-E3' },
-          { x: 795, y: 564, radius: 24, sweepSpeed: 1.25, solid: true, label: 'SPEC-E4' }
+          {
+            x: 405,
+            y: 220,
+            radius: 24,
+            angle: -0.32,
+            spread: 0.22,
+            solid: true,
+            label: 'SPEC-E1',
+            rail: { axis: 'x', minX: 350, maxX: 470 },
+            bands: [
+              { bandIndex: 4, angleOffset: 0.05, lateralOffset: -6, target: { x: 540, y: 130 } },
+              { bandIndex: 0, angleOffset: 0, lateralOffset: 0, target: { x: 560, y: 185 } },
+              { bandIndex: 1, angleOffset: -0.05, lateralOffset: 6, target: { x: 540, y: 240 } }
+            ]
+          },
+          {
+            x: 795,
+            y: 220,
+            radius: 24,
+            angle: Math.PI + 0.32,
+            spread: 0.22,
+            solid: true,
+            label: 'SPEC-E2',
+            rail: { axis: 'x', minX: 730, maxX: 850 },
+            bands: [
+              { bandIndex: 4, angleOffset: -0.05, lateralOffset: -6, target: { x: 660, y: 130 } },
+              { bandIndex: 2, angleOffset: 0, lateralOffset: 0, target: { x: 640, y: 185 } },
+              { bandIndex: 3, angleOffset: 0.05, lateralOffset: 6, target: { x: 660, y: 240 } }
+            ]
+          },
+          {
+            x: 405,
+            y: 564,
+            radius: 24,
+            angle: 0.32,
+            spread: 0.22,
+            solid: true,
+            label: 'SPEC-E3',
+            rail: { axis: 'x', minX: 350, maxX: 470 },
+            bands: [
+              { bandIndex: 4, angleOffset: 0.04, lateralOffset: -6, target: { x: 545, y: 540 } },
+              { bandIndex: 0, angleOffset: -0.04, lateralOffset: 6, target: { x: 545, y: 600 } }
+            ]
+          },
+          {
+            x: 795,
+            y: 564,
+            radius: 24,
+            angle: Math.PI - 0.32,
+            spread: 0.22,
+            solid: true,
+            label: 'SPEC-E4',
+            rail: { axis: 'x', minX: 730, maxX: 850 },
+            bands: [
+              { bandIndex: 4, angleOffset: -0.04, lateralOffset: -6, target: { x: 655, y: 540 } },
+              { bandIndex: 3, angleOffset: 0.04, lateralOffset: 6, target: { x: 655, y: 600 } }
+            ]
+          }
         ],
         locks: [
           { x: 500, y: 294, width: 24, height: 196, element: 'VIOLET', unlockAtNodes: 6 },

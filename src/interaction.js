@@ -1,7 +1,7 @@
 /**
  * Unified Keyboard & Mouse Interaction Controller for Gameplay Objects.
- * Handles selecting, dragging, keyboard positioning, slot snapping, hover states,
- * selection indicators, and visual interaction feedback.
+ * Handles selecting, dragging, keyboard positioning, slot snapping,
+ * spectroscope dispersion tuning, hover states, selection indicators, and feedback.
  */
 (function (global) {
   'use strict';
@@ -19,6 +19,11 @@
       this.grabbedBlock = null;
       this.dragOffset = { x: 0, y: 0 };
 
+      this.selectedSpectroscope = null;
+      this.draggingSpectroscope = null;
+      this.draggingAimHandle = null;
+      this.draggingBandHandle = null;
+
       this.hoveredTarget = null;
       this.snapCandidateSlot = null;
 
@@ -30,6 +35,10 @@
       this.selectedBlock = null;
       this.draggingBlock = null;
       this.grabbedBlock = null;
+      this.selectedSpectroscope = null;
+      this.draggingSpectroscope = null;
+      this.draggingAimHandle = null;
+      this.draggingBandHandle = null;
       this.hoveredTarget = null;
       this.snapCandidateSlot = null;
       this.ripples = [];
@@ -38,11 +47,20 @@
     }
 
     hasActiveSelection() {
-      return Boolean(this.selectedBlock || this.draggingBlock || this.grabbedBlock);
+      return Boolean(
+        this.selectedBlock ||
+          this.draggingBlock ||
+          this.grabbedBlock ||
+          this.selectedSpectroscope
+      );
     }
 
     isBlockGrabbedByKeyboard() {
       return Boolean(this.grabbedBlock);
+    }
+
+    isSpectroscopeTuning() {
+      return Boolean(this.selectedSpectroscope);
     }
 
     clearSelection() {
@@ -51,31 +69,35 @@
         this.selectedBlock.grabbedByKeyboard = false;
         this.selectedBlock.dragging = false;
       }
+      if (this.selectedSpectroscope) {
+        this.selectedSpectroscope.selected = false;
+        this.selectedSpectroscope.selectedBandIndex = -1;
+      }
       this.selectedBlock = null;
       this.draggingBlock = null;
       this.grabbedBlock = null;
+      this.selectedSpectroscope = null;
+      this.draggingSpectroscope = null;
+      this.draggingAimHandle = null;
+      this.draggingBandHandle = null;
     }
 
     /**
-     * Updates hover detection, mouse drag/drop, keyboard selection/positioning,
-     * slot matching, and visual feedback effects.
-     * @param {number} dt
-     * @param {Conduit.InputManager} input
-     * @param {Object} activeLevel
-     * @param {Object} session
-     * @param {Function} onNotify
+     * Updates hover detection, mouse drags, keyboard positioning/tuning,
+     * slot & band alignment tracking, and visual feedback effects.
      */
     update(dt, input, activeLevel, session, onNotify) {
       input._arenaClickConsumed = false;
       const blocks = activeLevel.polarityBlocks || [];
       const slots = activeLevel.slots || [];
       const environment = activeLevel.environment;
+      const specs = environment ? environment.spectroscopes : [];
       const arenaBounds = activeLevel.arenaBounds;
 
       this._updateEffects(dt);
       this._updateHoverState(input, activeLevel);
 
-      // Handle dragging block with mouse
+      // 1. Active Mouse Dragging States
       if (this.draggingBlock) {
         const block = this.draggingBlock;
         const margin = block.size * 0.5 + 4;
@@ -91,35 +113,82 @@
         );
 
         this.snapCandidateSlot = this._findNearestOpenSlot(block.targetX, block.targetY, slots, 64);
-
         if (input.mouse.released || !input.mouse.down) {
           this._finishMouseDrag(block, slots, session, onNotify);
         }
+      } else if (this.draggingAimHandle) {
+        const spec = this.draggingAimHandle;
+        spec.angle = Math.atan2(input.mouse.y - spec.y, input.mouse.x - spec.x);
+        if (input.mouse.released || !input.mouse.down) {
+          this.draggingAimHandle = null;
+          this._spawnRipple(spec.x, spec.y, spec.color, spec.radius + 20);
+        }
+      } else if (this.draggingBandHandle) {
+        const { spec, bandIndex } = this.draggingBandHandle;
+        const band = spec.bands[bandIndex];
+        if (band) {
+          const mid = (spec.bands.length - 1) * 0.5;
+          const baseFan = spec.angle + (bandIndex - mid) * spec.spread;
+          const targetAngle = Math.atan2(input.mouse.y - spec.y, input.mouse.x - spec.x);
+          const diff = Math.atan2(Math.sin(targetAngle - baseFan), Math.cos(targetAngle - baseFan));
+          band.angleOffset = this._clamp(diff, -0.75, 0.75);
+
+          if (input.isKeyDown('ShiftLeft') || input.isKeyDown('ShiftRight')) {
+            const perpX = -Math.sin(spec.angle);
+            const perpY = Math.cos(spec.angle);
+            const lat = (input.mouse.x - spec.x) * perpX + (input.mouse.y - spec.y) * perpY;
+            band.lateralOffset = this._clamp(lat, -36, 36);
+          }
+        }
+        if (input.mouse.released || !input.mouse.down) {
+          this.draggingBandHandle = null;
+        }
+      } else if (this.draggingSpectroscope) {
+        const spec = this.draggingSpectroscope;
+        spec.setPosition(
+          input.mouse.x + this.dragOffset.x,
+          input.mouse.y + this.dragOffset.y,
+          arenaBounds
+        );
+        if (input.mouse.released || !input.mouse.down) {
+          this.draggingSpectroscope = null;
+          this._spawnRipple(spec.x, spec.y, spec.color, spec.radius + 20);
+        }
       } else {
-        // Mouse click interactions on objects
+        // 2. Idle Click & Keyboard Actions
         if (input.mouse.clicked && Conduit.Collision.pointInRect(input.mouse.x, input.mouse.y, arenaBounds)) {
           this._handleArenaClick(input, activeLevel, session, onNotify);
         }
 
-        // Keyboard selection cycling (Tab / Q)
+        // Cycle Polarity Blocks (Tab / Q)
         if (input.wasAnyKeyPressed(['Tab', 'KeyQ']) && blocks.length > 0) {
           this._cycleBlockSelection(blocks);
         }
 
-        // Keyboard grab / drop (Space / G / E)
+        // Cycle Spectroscope Assemblies (V)
+        if (input.wasKeyPressed('KeyV') && specs.length > 0) {
+          this._cycleSpectroscopeSelection(specs, onNotify);
+        }
+
+        // Keyboard grab / drop block (Space / G / E)
         if (input.wasAnyKeyPressed(['Space', 'KeyG'])) {
           this._toggleKeyboardGrab(activeLevel, session, onNotify);
         } else if (input.wasKeyPressed('KeyE') && !this.grabbedBlock) {
           this._grabNearestBlock(activeLevel, onNotify);
         }
 
-        // Keyboard spectroscope calibration (F)
-        if (input.wasKeyPressed('KeyF') && environment) {
+        // Quick rotate nearest spectroscope (F)
+        if (input.wasKeyPressed('KeyF') && specs.length > 0) {
           this._calibrateNearestSpectroscope(activeLevel, onNotify);
+        }
+
+        // Keyboard live spectroscope dispersion tuning
+        if (this.selectedSpectroscope && !this.grabbedBlock) {
+          this._updateSpectroscopeKeyboardTuning(dt, input, this.selectedSpectroscope, arenaBounds);
         }
       }
 
-      // Keyboard movement of grabbed block
+      // 3. Keyboard movement of grabbed block
       if (this.grabbedBlock) {
         const move = input.getMovementVector();
         if (move.x !== 0 || move.y !== 0) {
@@ -148,7 +217,7 @@
         this.snapCandidateSlot = null;
       }
 
-      // Update all blocks & slots
+      // 4. Update blocks & slots
       for (const block of blocks) {
         block.selected = this.selectedBlock === block;
         block.update(dt);
@@ -162,7 +231,82 @@
       session.slotsMatched = matchedCount;
       session.slotsTotal = slots.length;
 
+      // 5. Update spectroscope selection flags & check band receptor alignment
+      let totalAligned = 0;
+      let totalBandsWithTarget = 0;
+      for (const spec of specs) {
+        spec.selected = this.selectedSpectroscope === spec;
+        for (const band of spec.bands) {
+          if (!band.target) continue;
+          totalBandsWithTarget += 1;
+          if (band.aligned) {
+            totalAligned += 1;
+            if (!band.scoredOnce) {
+              band.scoredOnce = true;
+              session.score += 150;
+              this._spawnRipple(band.target.x, band.target.y, band.color, 36);
+              this._spawnSparks(band.target.x, band.target.y, band.color, 10);
+              onNotify(`${spec.label} BAND ${band.index + 1} ALIGNED (+150)`, band.color, 1.8);
+            }
+          }
+        }
+      }
+      session.bandsAligned = totalAligned;
+      session.bandsTotal = totalBandsWithTarget;
+
       this._updateCursorStyle(input, arenaBounds);
+    }
+
+    _updateSpectroscopeKeyboardTuning(dt, input, spec, arenaBounds) {
+      if (input.wasKeyPressed('Digit0') || input.wasKeyPressed('Backquote')) {
+        spec.selectedBandIndex = -1;
+      }
+      for (let i = 1; i <= spec.bands.length; i++) {
+        if (input.wasKeyPressed(`Digit${i}`)) {
+          spec.selectedBandIndex = i - 1;
+        }
+      }
+      if (input.wasKeyPressed('BracketLeft')) {
+        spec.selectedBandIndex =
+          spec.selectedBandIndex <= -1 ? spec.bands.length - 1 : spec.selectedBandIndex - 1;
+      }
+      if (input.wasKeyPressed('BracketRight')) {
+        spec.selectedBandIndex =
+          spec.selectedBandIndex >= spec.bands.length - 1 ? -1 : spec.selectedBandIndex + 1;
+      }
+
+      // Spread control (- / =)
+      if (input.isKeyDown('Minus')) {
+        spec.adjustSpread(-0.35 * dt);
+      }
+      if (input.isKeyDown('Equal')) {
+        spec.adjustSpread(0.35 * dt);
+      }
+
+      const rotInput =
+        (input.isKeyDown('ArrowRight') ? 1 : 0) - (input.isKeyDown('ArrowLeft') ? 1 : 0);
+      const posInput =
+        (input.isKeyDown('ArrowDown') ? 1 : 0) - (input.isKeyDown('ArrowUp') ? 1 : 0);
+
+      if (spec.selectedBandIndex === -1) {
+        if (rotInput !== 0) {
+          spec.adjustAxisAngle(rotInput * 1.15 * dt);
+        }
+        if (posInput !== 0) {
+          const moveSpeed = 120 * dt;
+          if (spec.rail.axis === 'x') {
+            spec.setPosition(spec.x + posInput * moveSpeed, spec.y, arenaBounds);
+          } else {
+            spec.setPosition(spec.x, spec.y + posInput * moveSpeed, arenaBounds);
+          }
+        }
+      } else {
+        spec.adjustBand(
+          spec.selectedBandIndex,
+          rotInput * 0.9 * dt,
+          posInput * 42 * dt
+        );
+      }
     }
 
     _updateHoverState(input, activeLevel) {
@@ -174,12 +318,49 @@
 
       for (const b of blocks) b.hovered = false;
       for (const s of slots) s.hovered = false;
+      for (const sp of specs) {
+        sp.hovered = false;
+        sp.hoveredAimHandle = false;
+        sp.hoveredBandIndex = -1;
+      }
 
       this.hoveredTarget = null;
       const mx = input.mouse.x;
       const my = input.mouse.y;
 
-      // Priority 1: Polarity Blocks (check top-down / reverse render order)
+      // Priority 0: Spectroscope handles when visible (hovered/selected)
+      for (const spec of specs) {
+        if (!spec.selected && !spec.hovered) continue;
+        const aim = spec.getAimHandle();
+        if (Conduit.Collision.pointInCircle(mx, my, { x: aim.x, y: aim.y, radius: aim.radius + 4 })) {
+          spec.hoveredAimHandle = true;
+          this.hoveredTarget = {
+            kind: 'spec-handle',
+            entity: spec,
+            x: aim.x,
+            y: aim.y - 18,
+            label: `${spec.label} AXIS — DRAG TO ROTATE DISPERSION`,
+            color: spec.color
+          };
+          return;
+        }
+        for (const h of spec.getBandHandles()) {
+          if (Conduit.Collision.pointInCircle(mx, my, { x: h.x, y: h.y, radius: h.radius + 4 })) {
+            spec.hoveredBandIndex = h.bandIndex;
+            this.hoveredTarget = {
+              kind: 'band-handle',
+              entity: h,
+              x: h.x,
+              y: h.y - 18,
+              label: `BAND ${h.bandIndex + 1} (${h.band.alignmentPct}%) — DRAG ALIGN / SHIFT+DRAG OFFSET`,
+              color: h.band.color
+            };
+            return;
+          }
+        }
+      }
+
+      // Priority 1: Polarity Blocks
       for (let i = blocks.length - 1; i >= 0; i--) {
         const block = blocks[i];
         if (Conduit.Collision.pointInRect(mx, my, block.getBoundsRect())) {
@@ -219,13 +400,15 @@
 
       // Priority 3: Spectroscope Assemblies
       for (const spec of specs) {
-        if (Conduit.Collision.pointInCircle(mx, my, spec)) {
+        if (Conduit.Collision.pointInCircle(mx, my, { x: spec.x, y: spec.y, radius: spec.radius + 6 })) {
+          spec.hovered = true;
+          const summary = spec.getAlignmentSummary();
           this.hoveredTarget = {
             kind: 'spectroscope',
             entity: spec,
             x: spec.x,
-            y: spec.y - spec.radius - 14,
-            label: `${spec.label} — CLICK OR [F] TO ROTATE PRISM`,
+            y: spec.y - spec.radius - 16,
+            label: `${spec.label} (${summary.aligned}/${summary.total} ALIGNED) — DRAG RAIL OR SELECT [V]`,
             color: spec.color
           };
           return;
@@ -271,6 +454,31 @@
       const specs = activeLevel.environment ? activeLevel.environment.spectroscopes : [];
       const locks = activeLevel.environment ? activeLevel.environment.locks : [];
 
+      // 0. Check visible Spectroscope Handles first
+      for (const spec of specs) {
+        const aim = spec.getAimHandle();
+        if (
+          (spec.selected || spec.hovered) &&
+          Conduit.Collision.pointInCircle(mx, my, { x: aim.x, y: aim.y, radius: aim.radius + 6 })
+        ) {
+          input._arenaClickConsumed = true;
+          this._selectSpectroscope(spec);
+          this.draggingAimHandle = spec;
+          return;
+        }
+        if (spec.selected || spec.hovered) {
+          for (const h of spec.getBandHandles()) {
+            if (Conduit.Collision.pointInCircle(mx, my, { x: h.x, y: h.y, radius: h.radius + 6 })) {
+              input._arenaClickConsumed = true;
+              this._selectSpectroscope(spec);
+              spec.selectedBandIndex = h.bandIndex;
+              this.draggingBandHandle = { spec, bandIndex: h.bandIndex };
+              return;
+            }
+          }
+        }
+      }
+
       // 1. Click a Polarity Block to select & start dragging
       for (let i = blocks.length - 1; i >= 0; i--) {
         const block = blocks[i];
@@ -303,14 +511,15 @@
         }
       }
 
-      // 3. Click a Spectroscope Assembly to rotate prism angle
+      // 3. Click a Spectroscope Assembly to select & drag along its rail
       for (const spec of specs) {
-        if (Conduit.Collision.pointInCircle(mx, my, spec)) {
+        if (Conduit.Collision.pointInCircle(mx, my, { x: spec.x, y: spec.y, radius: spec.radius + 6 })) {
           input._arenaClickConsumed = true;
-          spec.angle += Math.PI / 4;
-          this._spawnRipple(spec.x, spec.y, spec.color, spec.radius + 26);
-          this._spawnSparks(spec.x, spec.y, spec.color, 8);
-          onNotify(`${spec.label} PRISM ROTATED`, spec.color, 1.5);
+          this._selectSpectroscope(spec);
+          this.draggingSpectroscope = spec;
+          this.dragOffset.x = spec.x - mx;
+          this.dragOffset.y = spec.y - my;
+          this._spawnRipple(spec.x, spec.y, spec.color, spec.radius + 22);
           return;
         }
       }
@@ -330,7 +539,7 @@
         }
       }
 
-      // Clicking empty floor clears keyboard grab/selection cleanly while setting probe waypoint
+      // Clicking empty floor clears keyboard grab cleanly while setting probe waypoint
       if (this.grabbedBlock) {
         this.grabbedBlock.grabbedByKeyboard = false;
         this.grabbedBlock = null;
@@ -361,6 +570,18 @@
       this._spawnRipple(next.x, next.y, next.polarityCfg.color, 34);
     }
 
+    _cycleSpectroscopeSelection(specs, onNotify) {
+      const idx = this.selectedSpectroscope ? specs.indexOf(this.selectedSpectroscope) : -1;
+      const next = specs[(idx + 1) % specs.length];
+      this._selectSpectroscope(next);
+      this._spawnRipple(next.x, next.y, next.color, next.radius + 24);
+      onNotify(
+        `${next.label} SELECTED — USE ARROWS, [-/=] SPREAD, [1-4/0] BAND`,
+        next.color,
+        2.0
+      );
+    }
+
     _toggleKeyboardGrab(activeLevel, session, onNotify) {
       const blocks = activeLevel.polarityBlocks || [];
       const slots = activeLevel.slots || [];
@@ -380,7 +601,6 @@
         return;
       }
 
-      // If no block selected, grab nearest block to probe
       if (!this.selectedBlock && blocks.length > 0) {
         const probe = activeLevel.player;
         let best = blocks[0];
@@ -439,14 +659,16 @@
     _calibrateNearestSpectroscope(activeLevel, onNotify) {
       const specs = activeLevel.environment.spectroscopes || [];
       const probe = activeLevel.player;
-      let target = null;
+      let target = this.selectedSpectroscope;
       let bestDist = 110;
 
-      for (const spec of specs) {
-        const d = Math.hypot(spec.x - probe.x, spec.y - probe.y);
-        if (d < bestDist) {
-          bestDist = d;
-          target = spec;
+      if (!target) {
+        for (const spec of specs) {
+          const d = Math.hypot(spec.x - probe.x, spec.y - probe.y);
+          if (d < bestDist) {
+            bestDist = d;
+            target = spec;
+          }
         }
       }
       if (!target && this.hoveredTarget && this.hoveredTarget.kind === 'spectroscope') {
@@ -454,19 +676,39 @@
       }
 
       if (target) {
-        target.angle += Math.PI / 4;
+        this._selectSpectroscope(target);
+        target.adjustAxisAngle(Math.PI / 8);
         this._spawnRipple(target.x, target.y, target.color, target.radius + 26);
         this._spawnSparks(target.x, target.y, target.color, 8);
-        onNotify(`${target.label} PRISM ROTATED`, target.color, 1.5);
+        onNotify(`${target.label} AXIS ROTATED`, target.color, 1.5);
       }
     }
 
     _selectBlock(block) {
+      if (this.selectedSpectroscope) {
+        this.selectedSpectroscope.selected = false;
+        this.selectedSpectroscope = null;
+      }
       if (this.selectedBlock && this.selectedBlock !== block) {
         this.selectedBlock.selected = false;
       }
       this.selectedBlock = block;
       block.selected = true;
+    }
+
+    _selectSpectroscope(spec) {
+      if (this.selectedBlock) {
+        this.selectedBlock.selected = false;
+        this.selectedBlock.grabbedByKeyboard = false;
+        this.selectedBlock = null;
+        this.grabbedBlock = null;
+      }
+      if (this.selectedSpectroscope && this.selectedSpectroscope !== spec) {
+        this.selectedSpectroscope.selected = false;
+        this.selectedSpectroscope.selectedBandIndex = -1;
+      }
+      this.selectedSpectroscope = spec;
+      spec.selected = true;
     }
 
     _detachFromSlot(block) {
@@ -574,9 +816,17 @@
     }
 
     _updateCursorStyle(input, arenaBounds) {
-      if (this.draggingBlock) {
+      if (
+        this.draggingBlock ||
+        this.draggingSpectroscope ||
+        this.draggingAimHandle ||
+        this.draggingBandHandle
+      ) {
         this._setCursor('grabbing');
-      } else if (this.hoveredTarget && this.hoveredTarget.kind === 'block') {
+      } else if (
+        this.hoveredTarget &&
+        ['block', 'spec-handle', 'band-handle', 'spectroscope'].includes(this.hoveredTarget.kind)
+      ) {
         this._setCursor('grab');
       } else if (this.hoveredTarget) {
         this._setCursor('pointer');
@@ -598,9 +848,8 @@
     }
 
     /**
-     * Renders magnetic snap tethers, interaction ripples, sparks, and hover tooltips.
-     * @param {CanvasRenderingContext2D} ctx
-     * @param {Object} activeLevel
+     * Renders magnetic snap tethers, interaction ripples, sparks, spectroscope tuning panel,
+     * and hover tooltips.
      */
     renderOverlay(ctx, activeLevel) {
       // Snap preview tether while dragging or keyboard-moving a block near an open slot
@@ -643,8 +892,19 @@
         ctx.restore();
       }
 
+      // Real-time Spectroscope Dispersion Telemetry Bar when selected
+      if (this.selectedSpectroscope) {
+        this._renderSpectroscopeReadout(ctx, this.selectedSpectroscope);
+      }
+
       // Hover tooltip badge
-      if (this.hoveredTarget && !this.draggingBlock) {
+      if (
+        this.hoveredTarget &&
+        !this.draggingBlock &&
+        !this.draggingAimHandle &&
+        !this.draggingBandHandle &&
+        !this.draggingSpectroscope
+      ) {
         const t = this.hoveredTarget;
         const b = activeLevel.arenaBounds;
         ctx.save();
@@ -668,6 +928,65 @@
         ctx.fillText(t.label, boxX + textW * 0.5, boxY + boxH * 0.5 + 0.5);
         ctx.restore();
       }
+    }
+
+    _renderSpectroscopeReadout(ctx, spec) {
+      const cx = Conduit.Config.VIEWPORT.WIDTH * 0.5;
+      const w = 680;
+      const h = 48;
+      const x = cx - w * 0.5;
+      const y = 642;
+
+      ctx.save();
+      ctx.fillStyle = 'rgba(7, 12, 24, 0.92)';
+      ctx.strokeStyle = spec.color;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.roundRect(x, y, w, h, 8);
+      ctx.fill();
+      ctx.stroke();
+
+      const axisDeg = Math.round(((spec.angle * 180) / Math.PI + 360) % 360);
+      const spreadDeg = Math.round((spec.spread * 180) / Math.PI);
+
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = spec.color;
+      ctx.font = '700 11px "Segoe UI", system-ui, sans-serif';
+      ctx.fillText(`${spec.label} // AXIS ${axisDeg}° • SPREAD ${spreadDeg}°`, x + 14, y + 15);
+
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = '500 10px "Segoe UI", system-ui, sans-serif';
+      ctx.fillText(
+        '[←/→] Align • [↑/↓] Rail/Offset • [-/=] Spread • [1-4/0] Band • [V] Next',
+        x + 14,
+        y + 34
+      );
+
+      // Per-band real-time alignment status pills on the right side
+      const pillW = 68;
+      const gap = 8;
+      const rightStart = x + w - 14 - spec.bands.length * (pillW + gap) + gap;
+      spec.bands.forEach((b, idx) => {
+        const px = rightStart + idx * (pillW + gap);
+        const py = y + 10;
+        const selected = spec.selectedBandIndex === idx;
+
+        ctx.fillStyle = b.aligned ? 'rgba(52, 211, 153, 0.2)' : 'rgba(15, 23, 42, 0.9)';
+        ctx.strokeStyle = selected ? '#ffffff' : b.color;
+        ctx.lineWidth = selected ? 2 : 1.25;
+        ctx.beginPath();
+        ctx.roundRect(px, py, pillW, 28, 5);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.textAlign = 'center';
+        ctx.fillStyle = b.aligned ? '#34d399' : b.color;
+        ctx.font = '700 10px "Segoe UI", system-ui, sans-serif';
+        ctx.fillText(`B${idx + 1} ${b.aligned ? 'LOCK' : b.alignmentPct + '%'}`, px + pillW * 0.5, py + 14);
+      });
+
+      ctx.restore();
     }
   }
 
