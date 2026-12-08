@@ -34,7 +34,11 @@
       ],
       polarityBlocks: [
         { x: 140, y: 260, polarity: 'POSITIVE' },
-        { x: 480, y: 392, polarity: 'NEGATIVE' }
+        { x: 480, y: 392, polarity: 'NEGATIVE' },
+        { x: 240, y: 392, polarity: 'POSITIVE' }
+      ],
+      bridges: [
+        [0, 1]
       ],
       environment: {
         channels: [
@@ -120,7 +124,11 @@
       ],
       polarityBlocks: [
         { x: 140, y: 480, polarity: 'POSITIVE' },
-        { x: 770, y: 375, polarity: 'NEGATIVE' }
+        { x: 770, y: 375, polarity: 'NEGATIVE' },
+        { x: 490, y: 375, polarity: 'NEGATIVE' }
+      ],
+      bridges: [
+        [0, 1]
       ],
       environment: {
         channels: [
@@ -208,6 +216,10 @@
         { x: 140, y: 392, polarity: 'POSITIVE' },
         { x: 1060, y: 392, polarity: 'NEGATIVE' },
         { x: 490, y: 392, polarity: 'POSITIVE' }
+      ],
+      bridges: [
+        [0, 1],
+        [1, 2]
       ],
       environment: {
         channels: [
@@ -304,6 +316,10 @@
         { x: 118, y: 392, polarity: 'POSITIVE' },
         { x: 518, y: 420, polarity: 'NEGATIVE' },
         { x: 708, y: 520, polarity: 'POSITIVE' }
+      ],
+      bridges: [
+        [0, 1],
+        [1, 2]
       ],
       environment: {
         channels: [
@@ -426,6 +442,10 @@
         { x: 180, y: 514, polarity: 'NEGATIVE' },
         { x: 795, y: 150, polarity: 'POSITIVE' },
         { x: 405, y: 630, polarity: 'NEGATIVE' }
+      ],
+      bridges: [
+        [0, 1],
+        [2, 3]
       ],
       environment: {
         channels: [
@@ -725,6 +745,17 @@
           })
       );
 
+      const bridges = (def.bridges || [])
+        .filter(([idxA, idxB]) => slots[idxA] && slots[idxB])
+        .map(
+          ([idxA, idxB], idx) =>
+            new Conduit.PolarityBridge({
+              id: `bridge-${def.number}-${idx}`,
+              slotA: slots[idxA],
+              slotB: slots[idxB]
+            })
+        );
+
       return {
         config: def,
         band,
@@ -734,7 +765,8 @@
         barriers,
         nodes,
         slots,
-        polarityBlocks
+        polarityBlocks,
+        bridges
       };
     }
   }

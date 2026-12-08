@@ -425,6 +425,111 @@
   }
 
   /**
+   * Connects two conduit slots only when their seated blocks have opposite polarity.
+   */
+  class PolarityBridge {
+    constructor(opts) {
+      this.id = opts.id || '';
+      this.slotA = opts.slotA;
+      this.slotB = opts.slotB;
+      this.phase = 0;
+      this.stable = false;
+      this.mismatched = false;
+      this.samePolarity = false;
+      this.scoredOnce = false;
+    }
+
+    update(dt) {
+      this.phase += dt;
+      const previousStable = this.stable;
+      const previousMismatch = this.mismatched;
+      const blockA = this.slotA.occupant;
+      const blockB = this.slotB.occupant;
+      const hasPair = Boolean(blockA && blockB);
+
+      this.samePolarity = Boolean(hasPair && blockA.polarity === blockB.polarity);
+      this.stable = Boolean(
+        hasPair &&
+          !this.samePolarity &&
+          this.slotA.matched &&
+          this.slotB.matched
+      );
+      this.mismatched = Boolean(hasPair && !this.stable);
+
+      if (this.stable && !previousStable) return 'stable';
+      if (this.mismatched && !previousMismatch) return 'mismatch';
+      return null;
+    }
+
+    /** @param {CanvasRenderingContext2D} ctx */
+    render(ctx) {
+      const x1 = this.slotA.x;
+      const y1 = this.slotA.y;
+      const x2 = this.slotB.x;
+      const y2 = this.slotB.y;
+      const centerX = (x1 + x2) * 0.5;
+      const centerY = (y1 + y2) * 0.5;
+      const color = this.stable
+        ? Conduit.Config.COLORS.ACCENT_EMERALD
+        : this.mismatched
+          ? Conduit.Config.COLORS.ACCENT_ROSE
+          : '#476080';
+
+      ctx.save();
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = color;
+      ctx.globalAlpha = this.stable ? 0.8 : this.mismatched ? 0.55 : 0.24;
+      ctx.lineWidth = this.stable ? 7 : this.mismatched ? 4 : 3;
+      ctx.setLineDash(this.stable ? [] : [8, 8]);
+      ctx.lineDashOffset = -this.phase * 28;
+      if (this.stable) {
+        ctx.shadowColor = color;
+        ctx.shadowBlur = 12;
+      }
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x2, y2);
+      ctx.stroke();
+
+      // Animated energy pulse streaming along stable opposite-polarity bridge
+      if (this.stable) {
+        const t = (this.phase * 0.65) % 1;
+        const px = x1 + (x2 - x1) * t;
+        const py = y1 + (y2 - y1) * t;
+        ctx.fillStyle = '#ffffff';
+        ctx.globalAlpha = 0.95;
+        ctx.beginPath();
+        ctx.arc(px, py, 4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+
+      if (this.stable || this.mismatched) {
+        const label = this.stable
+          ? 'STABLE BRIDGE (+/−)'
+          : this.samePolarity
+            ? 'BLOCKED: SAME POLARITY'
+            : 'POLARITY ERROR';
+        ctx.save();
+        ctx.font = '700 9px "Segoe UI", system-ui, sans-serif';
+        const width = ctx.measureText(label).width + 12;
+        ctx.fillStyle = 'rgba(7, 11, 22, 0.94)';
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.roundRect(centerX - width * 0.5, centerY - 10, width, 20, 5);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = color;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(label, centerX, centerY + 0.5);
+        ctx.restore();
+      }
+    }
+  }
+
+  /**
    * Draggable & keyboard-positionable Polarity Block that snaps into ConduitSlots.
    */
   class PolarityBlock extends SpriteEntity {
@@ -573,12 +678,16 @@
       ctx.strokeRect(-half + 5, -half + 5, this.size - 10, this.size - 10);
       ctx.globalAlpha = 1;
 
-      // Polarity symbol
+      // Polarity symbol and label
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillStyle = borderColor;
-      ctx.font = '800 22px "Segoe UI", system-ui, sans-serif';
-      ctx.fillText(this.polarityCfg.symbol, 0, -1);
+      ctx.font = '800 20px "Segoe UI", system-ui, sans-serif';
+      ctx.fillText(this.polarityCfg.symbol, 0, -4);
+
+      ctx.font = '700 8px "Segoe UI", system-ui, sans-serif';
+      ctx.globalAlpha = 0.85;
+      ctx.fillText(this.polarity === 'POSITIVE' ? 'POS' : 'NEG', 0, half - 9);
 
       ctx.restore();
     }
@@ -589,5 +698,6 @@
   Conduit.ConduitBarrier = ConduitBarrier;
   Conduit.SpectrumNode = SpectrumNode;
   Conduit.ConduitSlot = ConduitSlot;
+  Conduit.PolarityBridge = PolarityBridge;
   Conduit.PolarityBlock = PolarityBlock;
 })(window);

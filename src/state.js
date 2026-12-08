@@ -28,6 +28,8 @@
         nodesTotal: 0,
         slotsMatched: 0,
         slotsTotal: 0,
+        bridgesStable: 0,
+        bridgesTotal: 0,
         bandsAligned: 0,
         bandsTotal: 0,
         integrity: Conduit.Config.PLAYER.MAX_INTEGRITY,
@@ -110,6 +112,8 @@
       this.session.nodesTotal = loaded.nodes.length;
       this.session.slotsMatched = 0;
       this.session.slotsTotal = (loaded.slots || []).length;
+      this.session.bridgesStable = 0;
+      this.session.bridgesTotal = (loaded.bridges || []).length;
       this.session.bandsAligned = 0;
       this.session.bandsTotal = 0;
       this.session.integrity = loaded.player.integrity;
@@ -453,7 +457,43 @@
         this.showBanner(text, color, dur)
       );
 
-      const { player, barriers, nodes, arenaBounds, environment } = this.activeLevel;
+      const { player, barriers, nodes, arenaBounds, environment, bridges } = this.activeLevel;
+
+      // Update polarity bridges (require opposite polarities; block same-polarity links)
+      if (bridges) {
+        let stableCount = 0;
+        for (const bridge of bridges) {
+          const event = bridge.update(dt);
+          if (bridge.stable) stableCount += 1;
+
+          if (event === 'stable') {
+            if (!bridge.scoredOnce) {
+              bridge.scoredOnce = true;
+              this.session.score += 250;
+            }
+            this.interaction._spawnRipple(bridge.slotA.x, bridge.slotA.y, Conduit.Config.COLORS.ACCENT_EMERALD, 46);
+            this.interaction._spawnRipple(bridge.slotB.x, bridge.slotB.y, Conduit.Config.COLORS.ACCENT_EMERALD, 46);
+            this.showBanner(
+              'OPPOSITE POLARITY BRIDGE STABILIZED (+/−) (+250)',
+              Conduit.Config.COLORS.ACCENT_EMERALD,
+              2.1
+            );
+          } else if (event === 'mismatch') {
+            this.interaction._spawnRipple(bridge.slotA.x, bridge.slotA.y, Conduit.Config.COLORS.ACCENT_ROSE, 42);
+            this.interaction._spawnRipple(bridge.slotB.x, bridge.slotB.y, Conduit.Config.COLORS.ACCENT_ROSE, 42);
+            this.showBanner(
+              bridge.samePolarity
+                ? 'SAME-POLARITY CONFLICT — PAIR OPPOSITE (+ / −) BLOCKS TO BRIDGE'
+                : 'BRIDGE POLARITY MISMATCH — CHECK SLOT POLARITIES',
+              Conduit.Config.COLORS.ACCENT_ROSE,
+              2.4
+            );
+          }
+        }
+        this.session.bridgesStable = stableCount;
+        this.session.bridgesTotal = bridges.length;
+      }
+
       player.update(dt, input, arenaBounds, {
         lockKeyboardMove: this.interaction.isBlockGrabbedByKeyboard(),
         lockArrows: this.interaction.isSpectroscopeTuning()
@@ -529,8 +569,10 @@
         this.session.nodesTotal > 0 && this.session.nodesCollected >= this.session.nodesTotal;
       const allSlotsDone =
         this.session.slotsTotal === 0 || this.session.slotsMatched >= this.session.slotsTotal;
+      const allBridgesDone =
+        this.session.bridgesTotal === 0 || this.session.bridgesStable >= this.session.bridgesTotal;
 
-      if (allNodesDone && allSlotsDone) {
+      if (allNodesDone && allSlotsDone && allBridgesDone) {
         const prevUnlocked = this.game.levelManager.getHighestUnlocked();
         const timeBonus = Math.max(
           0,
@@ -795,13 +837,19 @@
 
     _renderArena(ctx) {
       if (!this.activeLevel) return;
-      const { arenaBounds, band, barriers, nodes, player, environment, slots, polarityBlocks } =
+      const { arenaBounds, band, barriers, nodes, player, environment, slots, polarityBlocks, bridges } =
         this.activeLevel;
 
       if (environment) {
         environment.renderBase(ctx);
       } else {
         this._renderGrid(ctx, arenaBounds, band.color);
+      }
+
+      if (bridges) {
+        for (const bridge of bridges) {
+          bridge.render(ctx);
+        }
       }
 
       if (slots) {
@@ -1176,10 +1224,9 @@
           title: '02 // SPECTRAL & POLARITY CALIBRATION',
           color: Conduit.Config.COLORS.ACCENT_EMERALD,
           lines: [
-            '• Match every Polarity Block (+ / −) into its corresponding Conduit Slot to energize the grid.',
-            '• Collect all glowing Spectral Nodes with your probe while avoiding steel conduit baffles & locks.',
-            '• Match each absorption notch with a beam of the same wavelength; wrong bands flash red.',
-            '• Complete both Nodes and Conduit Slots within Par Time to maximize your sector score.'
+            '• Pair opposite POS (+) and NEG (−) Polarity Blocks across Conduit Slots to stabilize bridges.',
+            '• Same-polarity pairs (+/+ or −/−) are blocked from activating stable conduit connections.',
+            '• Match each lock’s absorption lines with matching spectral beams; collect all Nodes to finish.'
           ]
         },
         {
