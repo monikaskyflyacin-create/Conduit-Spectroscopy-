@@ -36,7 +36,7 @@
 
     _bindEvents() {
       this._onKeyDown = (e) => {
-        if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) {
+        if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'Tab'].includes(e.code)) {
           e.preventDefault();
         }
         if (!this.keysDown.has(e.code)) {

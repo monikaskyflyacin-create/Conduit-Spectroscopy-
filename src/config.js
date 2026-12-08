@@ -8,7 +8,7 @@
 
   Conduit.Config = Object.freeze({
     GAME_TITLE: 'CONDUIT SPECTROSCOPE',
-    VERSION: 'Phase 03 — Relay Trench Environment',
+    VERSION: 'Phase 04 — Player Controls',
     TOTAL_LEVELS: 5,
     STORAGE_KEY: 'conduit_spectroscope_progress_v1',
 
@@ -38,6 +38,21 @@
       RADIUS: 16,
       SPEED: 300,
       MAX_INTEGRITY: 100
+    }),
+
+    POLARITY: Object.freeze({
+      POSITIVE: Object.freeze({
+        id: 'POSITIVE',
+        symbol: '+',
+        label: 'POS (+)',
+        color: '#38bdf8'
+      }),
+      NEGATIVE: Object.freeze({
+        id: 'NEGATIVE',
+        symbol: '−',
+        label: 'NEG (−)',
+        color: '#fbbf24'
+      })
     }),
 
     COLORS: Object.freeze({

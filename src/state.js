@@ -15,6 +15,7 @@
       this.STATES = Conduit.Config.STATES;
       this.currentState = this.STATES.MENU;
       this.theme = new Conduit.SubstationTheme();
+      this.interaction = new Conduit.InteractionController(game.canvas);
 
       // Active level runtime state
       this.activeLevel = null;
@@ -25,6 +26,8 @@
         elapsedTime: 0,
         nodesCollected: 0,
         nodesTotal: 0,
+        slotsMatched: 0,
+        slotsTotal: 0,
         integrity: Conduit.Config.PLAYER.MAX_INTEGRITY,
         unlockedNewSector: false
       };
@@ -53,6 +56,9 @@
      */
     setState(nextState) {
       this.currentState = nextState;
+      if (nextState !== this.STATES.PLAYING && this.interaction) {
+        this.interaction._setCursor('default');
+      }
       if (nextState === this.STATES.PAUSED) {
         this.pauseSelection = 0;
       } else if (nextState === this.STATES.LEVEL_COMPLETE) {
@@ -92,6 +98,7 @@
 
       const loaded = this.game.levelManager.loadLevel(levelNumber);
       this.activeLevel = loaded;
+      this.interaction.reset();
 
       this.session.levelNumber = loaded.config.number;
       this.session.score = 0;
@@ -99,6 +106,8 @@
       this.session.elapsedTime = 0;
       this.session.nodesCollected = 0;
       this.session.nodesTotal = loaded.nodes.length;
+      this.session.slotsMatched = 0;
+      this.session.slotsTotal = (loaded.slots || []).length;
       this.session.integrity = loaded.player.integrity;
       this.session.unlockedNewSector = false;
 
@@ -413,7 +422,17 @@
         return;
       }
 
-      if (input.wasAnyKeyPressed(['Escape', 'KeyP'])) {
+      if (input.wasKeyPressed('KeyP')) {
+        this.setState(this.STATES.PAUSED);
+        return;
+      }
+
+      if (input.wasKeyPressed('Escape')) {
+        if (this.interaction.hasActiveSelection()) {
+          this.interaction.clearSelection();
+          this.showBanner('SELECTION CLEARED', Conduit.Config.COLORS.TEXT_SECONDARY, 1.2);
+          return;
+        }
         this.setState(this.STATES.PAUSED);
         return;
       }
@@ -425,8 +444,15 @@
 
       this.session.elapsedTime += dt;
 
+      // Update object interactions (hover, drag/drop, keyboard grab/position, spectroscope rotation)
+      this.interaction.update(dt, input, this.activeLevel, this.session, (text, color, dur) =>
+        this.showBanner(text, color, dur)
+      );
+
       const { player, barriers, nodes, arenaBounds, environment } = this.activeLevel;
-      player.update(dt, input, arenaBounds);
+      player.update(dt, input, arenaBounds, {
+        lockKeyboardMove: this.interaction.isBlockGrabbedByKeyboard()
+      });
 
       // Arena boundary sprite collision
       if (Conduit.Collision.clampCircleToBounds(player, arenaBounds)) {
@@ -488,7 +514,12 @@
 
       this.session.integrity = player.integrity;
 
-      if (this.session.nodesTotal > 0 && this.session.nodesCollected >= this.session.nodesTotal) {
+      const allNodesDone =
+        this.session.nodesTotal > 0 && this.session.nodesCollected >= this.session.nodesTotal;
+      const allSlotsDone =
+        this.session.slotsTotal === 0 || this.session.slotsMatched >= this.session.slotsTotal;
+
+      if (allNodesDone && allSlotsDone) {
         const prevUnlocked = this.game.levelManager.getHighestUnlocked();
         const timeBonus = Math.max(
           0,
@@ -753,12 +784,19 @@
 
     _renderArena(ctx) {
       if (!this.activeLevel) return;
-      const { arenaBounds, band, barriers, nodes, player, environment } = this.activeLevel;
+      const { arenaBounds, band, barriers, nodes, player, environment, slots, polarityBlocks } =
+        this.activeLevel;
 
       if (environment) {
         environment.renderBase(ctx);
       } else {
         this._renderGrid(ctx, arenaBounds, band.color);
+      }
+
+      if (slots) {
+        for (const slot of slots) {
+          slot.render(ctx);
+        }
       }
 
       for (const barrier of barriers) {
@@ -770,7 +808,22 @@
       for (const node of nodes) {
         node.render(ctx);
       }
+
+      if (polarityBlocks) {
+        for (const block of polarityBlocks) {
+          if (!block.dragging && !block.grabbedByKeyboard) {
+            block.render(ctx);
+          }
+        }
+        for (const block of polarityBlocks) {
+          if (block.dragging || block.grabbedByKeyboard) {
+            block.render(ctx);
+          }
+        }
+      }
+
       player.render(ctx);
+      this.interaction.renderOverlay(ctx, this.activeLevel);
 
       // Mouse aim crosshair inside arena
       const mouse = this.game.input.mouse;
@@ -1099,21 +1152,21 @@
 
       const sections = [
         {
-          title: '01 // PROBE NAVIGATION & CONTROLS',
+          title: '01 // PROBE & OBJECT CONTROLS',
           color: Conduit.Config.COLORS.ACCENT_CYAN,
           lines: [
-            '• Keyboard Movement: Use W A S D or Arrow Keys to pilot the spectroscope probe.',
-            '• Mouse Aim & Waypoint: Move cursor to orient the aperture; Left-Click in arena to auto-navigate.',
-            '• Quick Actions: Press P or Esc to pause, R to restart current sector, F3 to toggle Debug HUD.'
+            '• Probe Control: W A S D or Arrow Keys to pilot; Left-Click empty trench floor to auto-navigate.',
+            '• Polarity Blocks: Drag & drop with Mouse, or press Tab to select + Space to grab/move/place.',
+            '• Assemblies & Actions: Click or press [F] near Spectroscopes to rotate; P/Esc Pause, R Restart.'
           ]
         },
         {
-          title: '02 // SPECTRAL CALIBRATION OBJECTIVE',
+          title: '02 // SPECTRAL & POLARITY CALIBRATION',
           color: Conduit.Config.COLORS.ACCENT_EMERALD,
           lines: [
-            '• Collect every glowing Spectral Node in the chamber to synchronize the substation frequency.',
-            '• Avoid heavy steel conduit baffles — collisions deflect your probe and increment collision telemetry.',
-            '• Complete each sector within its Par Time for additional speed calibration bonus points.'
+            '• Match every Polarity Block (+ / −) into its corresponding Conduit Slot to energize the grid.',
+            '• Collect all glowing Spectral Nodes with your probe while avoiding steel conduit baffles & locks.',
+            '• Complete both Nodes and Conduit Slots within Par Time to maximize your sector score.'
           ]
         },
         {

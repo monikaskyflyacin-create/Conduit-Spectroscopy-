@@ -75,12 +75,20 @@
       ctx.fillText(activeLevel ? activeLevel.config.name : '', 20, 44);
 
       // Center Telemetry Metrics
-      this._renderMetric(ctx, 250, 'NODES', `${session.nodesCollected}/${session.nodesTotal}`, bandColor);
-      this._renderMetric(ctx, 370, 'SCORE', `${session.score}`, '#f8fafc');
-      this._renderMetric(ctx, 490, 'TIME', `${session.elapsedTime.toFixed(1)}s`, '#f8fafc');
+      const slotsDone = session.slotsTotal > 0 && session.slotsMatched >= session.slotsTotal;
+      this._renderMetric(ctx, 235, 'NODES', `${session.nodesCollected}/${session.nodesTotal}`, bandColor);
       this._renderMetric(
         ctx,
-        600,
+        325,
+        'SLOTS',
+        `${session.slotsMatched || 0}/${session.slotsTotal || 0}`,
+        slotsDone ? Conduit.Config.COLORS.ACCENT_EMERALD : '#cbd5e1'
+      );
+      this._renderMetric(ctx, 415, 'SCORE', `${session.score}`, '#f8fafc');
+      this._renderMetric(ctx, 510, 'TIME', `${session.elapsedTime.toFixed(1)}s`, '#f8fafc');
+      this._renderMetric(
+        ctx,
+        595,
         'COLLISIONS',
         `${session.collisions}`,
         session.collisions > 0 ? Conduit.Config.COLORS.ACCENT_AMBER : '#94a3b8'
@@ -89,11 +97,11 @@
       // Integrity Bar
       ctx.fillStyle = Conduit.Config.COLORS.TEXT_SECONDARY;
       ctx.font = '600 11px "Segoe UI", system-ui, sans-serif';
-      ctx.fillText('INTEGRITY', 725, 20);
+      ctx.fillText('INTEGRITY', 710, 20);
 
-      const barX = 725;
+      const barX = 710;
       const barY = 33;
-      const barW = 140;
+      const barW = 130;
       const barH = 12;
       const pct = Math.max(0, Math.min(1, session.integrity / Conduit.Config.PLAYER.MAX_INTEGRITY));
 

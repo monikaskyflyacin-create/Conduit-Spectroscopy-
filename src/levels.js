@@ -28,6 +28,14 @@
         { x: 720, y: 220 },
         { x: 1060, y: 392 }
       ],
+      slots: [
+        { x: 200, y: 540, requiredPolarity: 'POSITIVE' },
+        { x: 690, y: 392, requiredPolarity: 'NEGATIVE' }
+      ],
+      polarityBlocks: [
+        { x: 140, y: 260, polarity: 'POSITIVE' },
+        { x: 480, y: 392, polarity: 'NEGATIVE' }
+      ],
       environment: {
         channels: [
           { points: [{ x: 60, y: 392 }, { x: 1140, y: 392 }], width: 22, flowSpeed: 65 },
@@ -70,6 +78,14 @@
         { x: 620, y: 160 },
         { x: 620, y: 600 },
         { x: 1050, y: 375 }
+      ],
+      slots: [
+        { x: 410, y: 200, requiredPolarity: 'POSITIVE' },
+        { x: 410, y: 560, requiredPolarity: 'NEGATIVE' }
+      ],
+      polarityBlocks: [
+        { x: 140, y: 480, polarity: 'POSITIVE' },
+        { x: 770, y: 375, polarity: 'NEGATIVE' }
       ],
       environment: {
         channels: [
@@ -114,6 +130,16 @@
         { x: 1060, y: 620 },
         { x: 600, y: 150 }
       ],
+      slots: [
+        { x: 360, y: 150, requiredPolarity: 'POSITIVE' },
+        { x: 840, y: 620, requiredPolarity: 'NEGATIVE' },
+        { x: 600, y: 620, requiredPolarity: 'POSITIVE' }
+      ],
+      polarityBlocks: [
+        { x: 140, y: 392, polarity: 'POSITIVE' },
+        { x: 1060, y: 392, polarity: 'NEGATIVE' },
+        { x: 490, y: 392, polarity: 'POSITIVE' }
+      ],
       environment: {
         channels: [
           { points: [{ x: 140, y: 150 }, { x: 1060, y: 150 }, { x: 1060, y: 620 }, { x: 140, y: 620 }, { x: 140, y: 150 }], width: 16, flowSpeed: 76 },
@@ -157,6 +183,16 @@
         { x: 695, y: 610 },
         { x: 885, y: 160 },
         { x: 1090, y: 610 }
+      ],
+      slots: [
+        { x: 328, y: 240, requiredPolarity: 'POSITIVE' },
+        { x: 708, y: 240, requiredPolarity: 'NEGATIVE' },
+        { x: 898, y: 520, requiredPolarity: 'POSITIVE' }
+      ],
+      polarityBlocks: [
+        { x: 118, y: 392, polarity: 'POSITIVE' },
+        { x: 518, y: 420, polarity: 'NEGATIVE' },
+        { x: 708, y: 520, polarity: 'POSITIVE' }
       ],
       environment: {
         channels: [
@@ -217,6 +253,18 @@
         { x: 1030, y: 150 },
         { x: 1030, y: 630 },
         { x: 600, y: 392 }
+      ],
+      slots: [
+        { x: 405, y: 392, requiredPolarity: 'POSITIVE' },
+        { x: 795, y: 392, requiredPolarity: 'NEGATIVE' },
+        { x: 1030, y: 300, requiredPolarity: 'POSITIVE' },
+        { x: 1030, y: 484, requiredPolarity: 'NEGATIVE' }
+      ],
+      polarityBlocks: [
+        { x: 180, y: 270, polarity: 'POSITIVE' },
+        { x: 180, y: 514, polarity: 'NEGATIVE' },
+        { x: 795, y: 150, polarity: 'POSITIVE' },
+        { x: 405, y: 630, polarity: 'NEGATIVE' }
       ],
       environment: {
         channels: [
@@ -428,6 +476,26 @@
         (lk) => new Conduit.ElementalLock({ ...lk, color: lk.color || band.color })
       );
 
+      const slots = (def.slots || []).map(
+        (s, idx) =>
+          new Conduit.ConduitSlot({
+            id: `slot-${def.number}-${idx}`,
+            x: s.x,
+            y: s.y,
+            requiredPolarity: s.requiredPolarity
+          })
+      );
+
+      const polarityBlocks = (def.polarityBlocks || []).map(
+        (b, idx) =>
+          new Conduit.PolarityBlock({
+            id: `block-${def.number}-${idx}`,
+            x: b.x,
+            y: b.y,
+            polarity: b.polarity
+          })
+      );
+
       return {
         config: def,
         band,
@@ -435,7 +503,9 @@
         environment,
         player,
         barriers,
-        nodes
+        nodes,
+        slots,
+        polarityBlocks
       };
     }
   }

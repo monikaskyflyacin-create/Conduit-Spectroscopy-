@@ -62,13 +62,15 @@
      * @param {number} dt
      * @param {Conduit.InputManager} input
      * @param {{ x: number, y: number, width: number, height: number }} arenaBounds
+     * @param {{ lockKeyboardMove?: boolean }} [options]
      */
-    update(dt, input, arenaBounds) {
+    update(dt, input, arenaBounds, options) {
       if (this.hitFlash > 0) {
         this.hitFlash = Math.max(0, this.hitFlash - dt * 3.5);
       }
 
-      const move = input.getMovementVector();
+      const lockMove = Boolean(options && options.lockKeyboardMove);
+      const move = lockMove ? { x: 0, y: 0 } : input.getMovementVector();
 
       // Keyboard movement overrides active mouse waypoint
       if (move.x !== 0 || move.y !== 0) {
@@ -94,8 +96,12 @@
         this.vy = 0;
       }
 
-      // Click inside arena sets a navigation waypoint for mouse-driven play
-      if (input.mouse.clicked && Conduit.Collision.pointInRect(input.mouse.x, input.mouse.y, arenaBounds)) {
+      // Click inside arena sets a navigation waypoint if input wasn't consumed by an object
+      if (
+        !input._arenaClickConsumed &&
+        input.mouse.clicked &&
+        Conduit.Collision.pointInRect(input.mouse.x, input.mouse.y, arenaBounds)
+      ) {
         this.targetWaypoint = { x: input.mouse.x, y: input.mouse.y };
       }
 
@@ -297,8 +303,290 @@
     }
   }
 
+  /**
+   * Conduit Slot: socket mounted in the relay trench that accepts a PolarityBlock.
+   */
+  class ConduitSlot extends SpriteEntity {
+    /**
+     * @param {Object} opts
+     */
+    constructor(opts) {
+      const polarityCfg =
+        opts.requiredPolarity === 'NEGATIVE'
+          ? Conduit.Config.POLARITY.NEGATIVE
+          : Conduit.Config.POLARITY.POSITIVE;
+
+      super({
+        id: opts.id,
+        tag: 'slot',
+        shape: 'rect',
+        x: opts.x,
+        y: opts.y,
+        width: opts.size || 56,
+        height: opts.size || 56,
+        color: polarityCfg.color
+      });
+
+      this.size = opts.size || 56;
+      this.requiredPolarity = polarityCfg.id;
+      this.polarityCfg = polarityCfg;
+      this.occupant = null;
+      this.matched = false;
+      this.hovered = false;
+      this.dragTargetHighlight = 0;
+      this.pulsePhase = Math.random() * Math.PI * 2;
+    }
+
+    getBoundsRect() {
+      return {
+        x: this.x - this.size * 0.5,
+        y: this.y - this.size * 0.5,
+        width: this.size,
+        height: this.size
+      };
+    }
+
+    /**
+     * @param {number} dt
+     * @param {boolean} isDragCandidate
+     */
+    update(dt, isDragCandidate) {
+      this.pulsePhase += dt * 3.2;
+      const target = isDragCandidate ? 1 : 0;
+      this.dragTargetHighlight += (target - this.dragTargetHighlight) * Math.min(1, dt * 12);
+      this.matched = Boolean(this.occupant && this.occupant.polarity === this.requiredPolarity);
+    }
+
+    /** @param {CanvasRenderingContext2D} ctx */
+    render(ctx) {
+      const half = this.size * 0.5;
+      const glowColor = this.matched
+        ? Conduit.Config.COLORS.ACCENT_EMERALD
+        : this.occupant
+          ? Conduit.Config.COLORS.ACCENT_ROSE
+          : this.polarityCfg.color;
+
+      ctx.save();
+      ctx.translate(this.x, this.y);
+
+      // Magnetic snap target ring when dragging a block nearby
+      if (this.dragTargetHighlight > 0.02 || this.hovered) {
+        const expand = 6 + Math.sin(this.pulsePhase * 2) * 2;
+        ctx.strokeStyle = glowColor;
+        ctx.globalAlpha = Math.max(this.hovered ? 0.55 : 0, this.dragTargetHighlight * 0.85);
+        ctx.lineWidth = 2;
+        ctx.setLineDash([6, 4]);
+        ctx.strokeRect(-half - expand, -half - expand, this.size + expand * 2, this.size + expand * 2);
+        ctx.setLineDash([]);
+        ctx.globalAlpha = 1;
+      }
+
+      // Recessed socket bay
+      ctx.fillStyle = this.matched ? 'rgba(52, 211, 153, 0.14)' : 'rgba(9, 14, 28, 0.92)';
+      ctx.strokeStyle = this.matched || this.hovered || this.dragTargetHighlight > 0.2 ? glowColor : '#2d4166';
+      ctx.lineWidth = this.matched ? 2.5 : 1.75;
+      ctx.beginPath();
+      ctx.roundRect(-half, -half, this.size, this.size, 8);
+      ctx.fill();
+      ctx.stroke();
+
+      // Corner socket pins
+      const pinOffset = half - 7;
+      ctx.fillStyle = glowColor;
+      ctx.globalAlpha = 0.65;
+      [
+        [-pinOffset, -pinOffset],
+        [pinOffset, -pinOffset],
+        [-pinOffset, pinOffset],
+        [pinOffset, pinOffset]
+      ].forEach(([px, py]) => {
+        ctx.beginPath();
+        ctx.arc(px, py, 2.2, 0, Math.PI * 2);
+        ctx.fill();
+      });
+      ctx.globalAlpha = 1;
+
+      // Required polarity emblem in empty socket
+      if (!this.occupant) {
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = this.polarityCfg.color;
+        ctx.globalAlpha = 0.55 + 0.2 * Math.sin(this.pulsePhase);
+        ctx.font = '800 22px "Segoe UI", system-ui, sans-serif';
+        ctx.fillText(this.polarityCfg.symbol, 0, -3);
+
+        ctx.font = '700 9px "Segoe UI", system-ui, sans-serif';
+        ctx.fillText('SLOT', 0, half - 10);
+      }
+
+      ctx.restore();
+    }
+  }
+
+  /**
+   * Draggable & keyboard-positionable Polarity Block that snaps into ConduitSlots.
+   */
+  class PolarityBlock extends SpriteEntity {
+    /**
+     * @param {Object} opts
+     */
+    constructor(opts) {
+      const polarityCfg =
+        opts.polarity === 'NEGATIVE'
+          ? Conduit.Config.POLARITY.NEGATIVE
+          : Conduit.Config.POLARITY.POSITIVE;
+
+      super({
+        id: opts.id,
+        tag: 'polarity-block',
+        shape: 'rect',
+        x: opts.x,
+        y: opts.y,
+        width: opts.size || 42,
+        height: opts.size || 42,
+        color: polarityCfg.color
+      });
+
+      this.size = opts.size || 42;
+      this.polarity = polarityCfg.id;
+      this.polarityCfg = polarityCfg;
+      this.targetX = opts.x;
+      this.targetY = opts.y;
+      this.homeX = opts.x;
+      this.homeY = opts.y;
+
+      this.hovered = false;
+      this.selected = false;
+      this.dragging = false;
+      this.grabbedByKeyboard = false;
+      this.slottedIn = null;
+
+      this.hoverAnim = 0;
+      this.selectAnim = 0;
+      this.pulsePhase = Math.random() * Math.PI * 2;
+      this.mismatchFlash = 0;
+    }
+
+    getBoundsRect() {
+      return {
+        x: this.x - this.size * 0.5,
+        y: this.y - this.size * 0.5,
+        width: this.size,
+        height: this.size
+      };
+    }
+
+    triggerMismatchFlash() {
+      this.mismatchFlash = 1;
+    }
+
+    /** @param {number} dt */
+    update(dt) {
+      this.pulsePhase += dt * 4;
+      if (this.mismatchFlash > 0) {
+        this.mismatchFlash = Math.max(0, this.mismatchFlash - dt * 3);
+      }
+
+      const hoverTarget = this.hovered || this.dragging || this.grabbedByKeyboard ? 1 : 0;
+      this.hoverAnim += (hoverTarget - this.hoverAnim) * Math.min(1, dt * 14);
+
+      const selectTarget = this.selected ? 1 : 0;
+      this.selectAnim += (selectTarget - this.selectAnim) * Math.min(1, dt * 14);
+
+      // Smooth damped interpolation toward drag/snap target
+      if (!this.grabbedByKeyboard) {
+        const factor = this.dragging ? Math.min(1, dt * 28) : Math.min(1, dt * 16);
+        this.x += (this.targetX - this.x) * factor;
+        this.y += (this.targetY - this.y) * factor;
+      }
+    }
+
+    /** @param {CanvasRenderingContext2D} ctx */
+    render(ctx) {
+      const half = this.size * 0.5;
+      const scale = 1 + this.hoverAnim * 0.08 + (this.dragging || this.grabbedByKeyboard ? 0.06 : 0);
+      const isMatched = Boolean(this.slottedIn && this.slottedIn.matched);
+      const isMismatched = Boolean(this.slottedIn && !this.slottedIn.matched);
+
+      const borderColor = this.mismatchFlash > 0 || isMismatched
+        ? Conduit.Config.COLORS.ACCENT_ROSE
+        : isMatched
+          ? Conduit.Config.COLORS.ACCENT_EMERALD
+          : this.polarityCfg.color;
+
+      ctx.save();
+      ctx.translate(this.x, this.y);
+      ctx.scale(scale, scale);
+
+      // Elevated shadow while dragging or grabbed
+      if (this.dragging || this.grabbedByKeyboard) {
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
+        ctx.beginPath();
+        ctx.roundRect(-half + 4, -half + 8, this.size, this.size, 8);
+        ctx.fill();
+      }
+
+      // Selection indicator corner brackets
+      if (this.selectAnim > 0.03) {
+        const bPad = half + 6 + Math.sin(this.pulsePhase * 1.5) * 2;
+        const bLen = 8;
+        ctx.save();
+        ctx.globalAlpha = this.selectAnim;
+        ctx.strokeStyle = this.grabbedByKeyboard ? '#fbbf24' : '#f8fafc';
+        ctx.lineWidth = 2;
+        [
+          [-1, -1],
+          [1, -1],
+          [-1, 1],
+          [1, 1]
+        ].forEach(([sx, sy]) => {
+          ctx.beginPath();
+          ctx.moveTo(sx * bPad, sy * (bPad - bLen));
+          ctx.lineTo(sx * bPad, sy * bPad);
+          ctx.lineTo(sx * (bPad - bLen), sy * bPad);
+          ctx.stroke();
+        });
+        ctx.restore();
+      }
+
+      // Hover glow aura
+      if (this.hoverAnim > 0.03) {
+        ctx.shadowColor = borderColor;
+        ctx.shadowBlur = 16 * this.hoverAnim;
+      }
+
+      // Block body
+      ctx.fillStyle = isMatched ? '#0f2424' : '#131d36';
+      ctx.strokeStyle = borderColor;
+      ctx.lineWidth = this.dragging || this.selected ? 2.6 : 2;
+      ctx.beginPath();
+      ctx.roundRect(-half, -half, this.size, this.size, 8);
+      ctx.fill();
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+
+      // Inner core plate
+      ctx.strokeStyle = borderColor;
+      ctx.globalAlpha = 0.35;
+      ctx.lineWidth = 1;
+      ctx.strokeRect(-half + 5, -half + 5, this.size - 10, this.size - 10);
+      ctx.globalAlpha = 1;
+
+      // Polarity symbol
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = borderColor;
+      ctx.font = '800 22px "Segoe UI", system-ui, sans-serif';
+      ctx.fillText(this.polarityCfg.symbol, 0, -1);
+
+      ctx.restore();
+    }
+  }
+
   Conduit.SpriteEntity = SpriteEntity;
   Conduit.PlayerProbe = PlayerProbe;
   Conduit.ConduitBarrier = ConduitBarrier;
   Conduit.SpectrumNode = SpectrumNode;
+  Conduit.ConduitSlot = ConduitSlot;
+  Conduit.PolarityBlock = PolarityBlock;
 })(window);
