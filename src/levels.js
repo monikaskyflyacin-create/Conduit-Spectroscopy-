@@ -38,7 +38,7 @@
         { x: 240, y: 392, polarity: 'POSITIVE' }
       ],
       bridges: [
-        [0, 1]
+        { slots: [0, 1], lockIndex: 0 }
       ],
       environment: {
         channels: [
@@ -128,7 +128,7 @@
         { x: 490, y: 375, polarity: 'NEGATIVE' }
       ],
       bridges: [
-        [0, 1]
+        { slots: [0, 1], lockIndex: 0 }
       ],
       environment: {
         channels: [
@@ -218,8 +218,8 @@
         { x: 490, y: 392, polarity: 'POSITIVE' }
       ],
       bridges: [
-        [0, 1],
-        [1, 2]
+        { slots: [0, 1], lockIndex: 0 },
+        { slots: [1, 2], lockIndex: 1 }
       ],
       environment: {
         channels: [
@@ -318,8 +318,8 @@
         { x: 708, y: 520, polarity: 'POSITIVE' }
       ],
       bridges: [
-        [0, 1],
-        [1, 2]
+        { slots: [0, 1], lockIndex: 0 },
+        { slots: [1, 2], lockIndex: 0 }
       ],
       environment: {
         channels: [
@@ -444,8 +444,8 @@
         { x: 405, y: 630, polarity: 'NEGATIVE' }
       ],
       bridges: [
-        [0, 1],
-        [2, 3]
+        { slots: [0, 1], lockIndex: 0 },
+        { slots: [2, 3], lockIndex: 1 }
       ],
       environment: {
         channels: [
@@ -746,13 +746,16 @@
       );
 
       const bridges = (def.bridges || [])
-        .filter(([idxA, idxB]) => slots[idxA] && slots[idxB])
+        .map((entry) => (Array.isArray(entry) ? { slots: entry, lockIndex: 0 } : entry))
+        .filter((entry) => slots[entry.slots[0]] && slots[entry.slots[1]])
         .map(
-          ([idxA, idxB], idx) =>
+          (entry, idx) =>
             new Conduit.PolarityBridge({
               id: `bridge-${def.number}-${idx}`,
-              slotA: slots[idxA],
-              slotB: slots[idxB]
+              slotA: slots[entry.slots[0]],
+              slotB: slots[entry.slots[1]],
+              linkedLock:
+                typeof entry.lockIndex === 'number' ? environment.locks[entry.lockIndex] || null : null
             })
         );
 

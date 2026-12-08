@@ -418,12 +418,18 @@
       // Priority 4: Elemental Locks
       for (const lock of locks) {
         if (lock.active && Conduit.Collision.pointInRect(mx, my, lock)) {
+          const lockLabel =
+            lock.absorptionLines && lock.absorptionLines.length > 0
+              ? lock.allLinesMatched && !lock.areBridgesStable()
+                ? `${lock.element} LOCK — λ MATCHED, STABILIZE CONNECTED BRIDGE`
+                : `${lock.element} LOCK — ALIGN ABSORPTION LINES + BRIDGE`
+              : `${lock.element} LOCK — REQUIRES ${lock.unlockAtNodes} NODES`;
           this.hoveredTarget = {
             kind: 'lock',
             entity: lock,
             x: lock.x + lock.width * 0.5,
             y: lock.y - 14,
-            label: `${lock.element} LOCK — REQUIRES ${lock.unlockAtNodes} NODES`,
+            label: lockLabel,
             color: lock.color
           };
           return;
@@ -530,12 +536,20 @@
           input._arenaClickConsumed = true;
           lock.triggerCollisionFlash();
           if (lock.absorptionLines.length > 0) {
-            const remaining = lock.absorptionLines.filter((line) => !line.matched).length;
-            onNotify(
-              `${lock.element} ABSORPTION LOCK — MATCH ${remaining} MORE LINE${remaining === 1 ? '' : 'S'} WITH THE SAME WAVELENGTH`,
-              lock.color,
-              2.4
-            );
+            if (lock.allLinesMatched && !lock.areBridgesStable()) {
+              onNotify(
+                `${lock.element} λ MATCHED — STABILIZE CONNECTED POLARITY BRIDGE TO UNLOCK`,
+                Conduit.Config.COLORS.ACCENT_AMBER,
+                2.4
+              );
+            } else {
+              const remaining = lock.absorptionLines.filter((line) => !line.matched).length;
+              onNotify(
+                `${lock.element} ABSORPTION LOCK — MATCH ${remaining} MORE LINE${remaining === 1 ? '' : 'S'} + BRIDGE`,
+                lock.color,
+                2.4
+              );
+            }
           } else {
             const remaining = Math.max(0, lock.unlockAtNodes - session.nodesCollected);
             onNotify(

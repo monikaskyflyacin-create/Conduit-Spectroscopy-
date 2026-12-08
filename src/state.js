@@ -478,6 +478,12 @@
               Conduit.Config.COLORS.ACCENT_EMERALD,
               2.1
             );
+          } else if (event === 'pending-light') {
+            this.showBanner(
+              'POLARITY PAIRED — ALIGN LINKED ABSORPTION LINES TO ACTIVATE BRIDGE',
+              Conduit.Config.COLORS.ACCENT_AMBER,
+              2.2
+            );
           } else if (event === 'mismatch') {
             this.interaction._spawnRipple(bridge.slotA.x, bridge.slotA.y, Conduit.Config.COLORS.ACCENT_ROSE, 42);
             this.interaction._spawnRipple(bridge.slotB.x, bridge.slotB.y, Conduit.Config.COLORS.ACCENT_ROSE, 42);
@@ -556,7 +562,7 @@
           }
           const lock = newlyUnlocked[0];
           this.showBanner(
-            `${lock.element} ABSORPTION PATTERN MATCHED — LOCK DISENGAGED (+250)`,
+            `${lock.element} LOCK DISENGAGED — BRIDGE & ABSORPTION SYNCED (+250)`,
             lock.color,
             2.4
           );
@@ -1224,9 +1230,9 @@
           title: '02 // SPECTRAL & POLARITY CALIBRATION',
           color: Conduit.Config.COLORS.ACCENT_EMERALD,
           lines: [
-            '• Pair opposite POS (+) and NEG (−) Polarity Blocks across Conduit Slots to stabilize bridges.',
-            '• Same-polarity pairs (+/+ or −/−) are blocked from activating stable conduit connections.',
-            '• Match each lock’s absorption lines with matching spectral beams; collect all Nodes to finish.'
+            '• Pair opposite POS (+) and NEG (−) Polarity Blocks and align lock absorption lines to activate bridges.',
+            '• Same-polarity pairs (+/+ or −/−) are blocked; active bridges surge power directly to unlock gates.',
+            '• Collect every Spectral Node and stabilize all Conduit Bridges within Par Time for max score.'
           ]
         },
         {

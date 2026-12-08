@@ -397,9 +397,22 @@
       this.mismatchPulse = 0;
       this.pulsePhase = Math.random() * Math.PI * 2;
       this.scoredOnce = false;
+      this.linkedBridges = [];
+      this.allLinesMatched = false;
 
       const pattern = Array.isArray(opts.absorptionPattern) ? opts.absorptionPattern : [];
       this.absorptionLines = this._buildAbsorptionLines(pattern);
+    }
+
+    bindBridge(bridge) {
+      if (bridge && !this.linkedBridges.includes(bridge)) {
+        this.linkedBridges.push(bridge);
+      }
+    }
+
+    areBridgesStable() {
+      if (this.linkedBridges.length === 0) return true;
+      return this.linkedBridges.every((bridge) => bridge.stable);
     }
 
     _buildAbsorptionLines(pattern) {
@@ -507,6 +520,9 @@
           line.matchAnim += (targetAnim - line.matchAnim) * Math.min(1, dt * 12);
           if (line.mismatched) hasMismatch = true;
         }
+        this.allLinesMatched = this.absorptionLines.every((line) => line.matched);
+      } else if (this.unlocked) {
+        this.allLinesMatched = true;
       }
 
       this.mismatchPulse = hasMismatch ? Math.min(1, this.mismatchPulse + dt * 6) : Math.max(0, this.mismatchPulse - dt * 5);
@@ -514,8 +530,8 @@
       let justUnlocked = false;
       const shouldUnlock =
         this.absorptionLines.length > 0
-          ? this.absorptionLines.every((line) => line.matched)
-          : nodesCollected >= this.unlockAtNodes;
+          ? this.allLinesMatched && this.areBridgesStable()
+          : nodesCollected >= this.unlockAtNodes && this.areBridgesStable();
 
       if (!this.unlocked && shouldUnlock) {
         this.unlocked = true;
@@ -681,12 +697,19 @@
       // Element header badge above/beside the lock
       const bx = this.x + this.width * 0.5;
       const by = this.y - 14;
-      const badge = `${this.elementSymbol} ${matchedCount}/${this.absorptionLines.length}`;
+      const waitingBridge = this.allLinesMatched && !this.areBridgesStable();
+      const badge = waitingBridge
+        ? `${this.elementSymbol} λ OK • NEED BRIDGE`
+        : `${this.elementSymbol} ${matchedCount}/${this.absorptionLines.length}`;
       ctx.save();
       ctx.font = '700 10px "Segoe UI", system-ui, sans-serif';
       const bw = ctx.measureText(badge).width + 14;
       ctx.fillStyle = 'rgba(7, 11, 22, 0.92)';
-      ctx.strokeStyle = this.mismatchPulse > 0.15 ? Conduit.Config.COLORS.ACCENT_ROSE : this.color;
+      ctx.strokeStyle = this.mismatchPulse > 0.15
+        ? Conduit.Config.COLORS.ACCENT_ROSE
+        : waitingBridge
+          ? Conduit.Config.COLORS.ACCENT_AMBER
+          : this.color;
       ctx.lineWidth = 1.25;
       ctx.beginPath();
       ctx.roundRect(bx - bw * 0.5, by - 9, bw, 18, 4);
@@ -694,7 +717,7 @@
       ctx.stroke();
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillStyle = '#f8fafc';
+      ctx.fillStyle = waitingBridge ? Conduit.Config.COLORS.ACCENT_AMBER : '#f8fafc';
       ctx.fillText(badge, bx, by + 0.5);
       ctx.restore();
     }

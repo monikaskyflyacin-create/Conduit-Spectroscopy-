@@ -425,39 +425,66 @@
   }
 
   /**
-   * Connects two conduit slots only when their seated blocks have opposite polarity.
+   * Connects two conduit slots with opposite-polarity pairing AND spectral light alignment.
+   * Feeds stabilizing energy directly into its linked ElementalLock.
    */
   class PolarityBridge {
     constructor(opts) {
       this.id = opts.id || '';
       this.slotA = opts.slotA;
       this.slotB = opts.slotB;
+      this.linkedLock = opts.linkedLock || null;
       this.phase = 0;
+      this.polarityPaired = false;
+      this.lightAligned = false;
+      this.stabilityLevel = 0;
       this.stable = false;
       this.mismatched = false;
       this.samePolarity = false;
       this.scoredOnce = false;
+
+      if (this.linkedLock && typeof this.linkedLock.bindBridge === 'function') {
+        this.linkedLock.bindBridge(this);
+      }
     }
 
     update(dt) {
       this.phase += dt;
       const previousStable = this.stable;
       const previousMismatch = this.mismatched;
+      const previousPaired = this.polarityPaired;
+
       const blockA = this.slotA.occupant;
       const blockB = this.slotB.occupant;
       const hasPair = Boolean(blockA && blockB);
 
       this.samePolarity = Boolean(hasPair && blockA.polarity === blockB.polarity);
-      this.stable = Boolean(
+      this.polarityPaired = Boolean(
         hasPair &&
           !this.samePolarity &&
           this.slotA.matched &&
           this.slotB.matched
       );
-      this.mismatched = Boolean(hasPair && !this.stable);
+      this.mismatched = Boolean(hasPair && !this.polarityPaired);
+
+      this.lightAligned = this.linkedLock
+        ? Boolean(this.linkedLock.unlocked || this.linkedLock.allLinesMatched)
+        : true;
+
+      const lockAlreadyOpen = Boolean(this.linkedLock && this.linkedLock.unlocked);
+      const canCharge = (this.polarityPaired && this.lightAligned) || (lockAlreadyOpen && this.polarityPaired);
+
+      if (canCharge) {
+        this.stabilityLevel = Math.min(1, this.stabilityLevel + dt * 1.8);
+      } else {
+        this.stabilityLevel = Math.max(0, this.stabilityLevel - dt * 2.2);
+      }
+
+      this.stable = this.stabilityLevel >= 0.99;
 
       if (this.stable && !previousStable) return 'stable';
       if (this.mismatched && !previousMismatch) return 'mismatch';
+      if (this.polarityPaired && !previousPaired && !this.lightAligned) return 'pending-light';
       return null;
     }
 
@@ -469,63 +496,162 @@
       const y2 = this.slotB.y;
       const centerX = (x1 + x2) * 0.5;
       const centerY = (y1 + y2) * 0.5;
+
+      const charging = this.polarityPaired && this.lightAligned && !this.stable;
+      const awaitingLight = this.polarityPaired && !this.lightAligned;
+
       const color = this.stable
         ? Conduit.Config.COLORS.ACCENT_EMERALD
-        : this.mismatched
-          ? Conduit.Config.COLORS.ACCENT_ROSE
-          : '#476080';
+        : charging
+          ? Conduit.Config.COLORS.ACCENT_CYAN
+          : this.mismatched
+            ? Conduit.Config.COLORS.ACCENT_ROSE
+            : awaitingLight
+              ? Conduit.Config.COLORS.ACCENT_AMBER
+              : '#476080';
 
+      // Connection feed conduit to linked ElementalLock
+      if (this.linkedLock) {
+        const lx = this.linkedLock.x + this.linkedLock.width * 0.5;
+        const ly = this.linkedLock.y + this.linkedLock.height * 0.5;
+        ctx.save();
+        ctx.strokeStyle = color;
+        ctx.globalAlpha = this.stable ? 0.65 : charging ? 0.45 : awaitingLight ? 0.32 : 0.16;
+        ctx.lineWidth = this.stable ? 3.5 : 2;
+        ctx.setLineDash(this.stable ? [] : [5, 7]);
+        ctx.lineDashOffset = -this.phase * 32;
+        ctx.beginPath();
+        ctx.moveTo(centerX, centerY);
+        ctx.lineTo(lx, ly);
+        ctx.stroke();
+
+        if (this.stable || charging) {
+          const ft = (this.phase * 0.9) % 1;
+          ctx.fillStyle = '#ffffff';
+          ctx.globalAlpha = 0.9;
+          ctx.beginPath();
+          ctx.arc(centerX + (lx - centerX) * ft, centerY + (ly - centerY) * ft, 3.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      // Main bridge beam between slotA and slotB
       ctx.save();
       ctx.lineCap = 'round';
       ctx.strokeStyle = color;
-      ctx.globalAlpha = this.stable ? 0.8 : this.mismatched ? 0.55 : 0.24;
-      ctx.lineWidth = this.stable ? 7 : this.mismatched ? 4 : 3;
-      ctx.setLineDash(this.stable ? [] : [8, 8]);
+      ctx.globalAlpha = this.stable ? 0.85 : charging ? 0.65 : this.mismatched ? 0.55 : awaitingLight ? 0.45 : 0.24;
+      ctx.lineWidth = this.stable ? 8 : charging ? 6 : this.mismatched ? 4 : 3;
+      ctx.setLineDash(this.stable || charging ? [] : [8, 8]);
       ctx.lineDashOffset = -this.phase * 28;
-      if (this.stable) {
+      if (this.stable || charging) {
         ctx.shadowColor = color;
-        ctx.shadowBlur = 12;
+        ctx.shadowBlur = this.stable ? 16 : 10;
       }
       ctx.beginPath();
       ctx.moveTo(x1, y1);
       ctx.lineTo(x2, y2);
       ctx.stroke();
+      ctx.shadowBlur = 0;
 
-      // Animated energy pulse streaming along stable opposite-polarity bridge
-      if (this.stable) {
-        const t = (this.phase * 0.65) % 1;
-        const px = x1 + (x2 - x1) * t;
-        const py = y1 + (y2 - y1) * t;
-        ctx.fillStyle = '#ffffff';
-        ctx.globalAlpha = 0.95;
+      // Glowing harmonic plasma wave + traveling energy orbs when active/charging
+      if (this.stabilityLevel > 0.05) {
+        const dx = x2 - x1;
+        const dy = y2 - y1;
+        const len = Math.hypot(dx, dy) || 1;
+        const nx = -dy / len;
+        const ny = dx / len;
+        const steps = 18;
+
+        ctx.strokeStyle = '#ffffff';
+        ctx.globalAlpha = 0.45 * this.stabilityLevel;
+        ctx.lineWidth = 1.6;
+        ctx.setLineDash([]);
         ctx.beginPath();
-        ctx.arc(px, py, 4, 0, Math.PI * 2);
-        ctx.fill();
+        for (let i = 0; i <= steps; i++) {
+          const t = i / steps;
+          const wave = Math.sin(t * Math.PI * 4 - this.phase * 8) * 5 * Math.sin(t * Math.PI) * this.stabilityLevel;
+          const wx = x1 + dx * t + nx * wave;
+          const wy = y1 + dy * t + ny * wave;
+          if (i === 0) ctx.moveTo(wx, wy);
+          else ctx.lineTo(wx, wy);
+        }
+        ctx.stroke();
+
+        // Dual counter-streaming energy orbs
+        for (let k = 0; k < 2; k++) {
+          const orbT = (this.phase * 0.65 + k * 0.5) % 1;
+          const ox = x1 + dx * orbT;
+          const oy = y1 + dy * orbT;
+          ctx.fillStyle = '#ffffff';
+          ctx.globalAlpha = 0.92;
+          ctx.beginPath();
+          ctx.arc(ox, oy, 4, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Terminal connection rings at slotA & slotB
+        const ringR = 32 + Math.sin(this.phase * 5) * 3;
+        ctx.strokeStyle = color;
+        ctx.globalAlpha = 0.38 * this.stabilityLevel;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(x1, y1, ringR, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(x2, y2, ringR, 0, Math.PI * 2);
+        ctx.stroke();
       }
       ctx.restore();
 
-      if (this.stable || this.mismatched) {
-        const label = this.stable
-          ? 'STABLE BRIDGE (+/−)'
+      // Bridge Stability Indicator Badge at midpoint
+      this._renderStabilityIndicator(ctx, centerX, centerY, color, charging, awaitingLight);
+    }
+
+    _renderStabilityIndicator(ctx, cx, cy, color, charging, awaitingLight) {
+      const pct = Math.round(this.stabilityLevel * 100);
+      const label = this.stable
+        ? `STABLE ${pct}%`
+        : charging
+          ? `SYNC ${pct}%`
           : this.samePolarity
             ? 'BLOCKED: SAME POLARITY'
-            : 'POLARITY ERROR';
-        ctx.save();
-        ctx.font = '700 9px "Segoe UI", system-ui, sans-serif';
-        const width = ctx.measureText(label).width + 12;
-        ctx.fillStyle = 'rgba(7, 11, 22, 0.94)';
-        ctx.strokeStyle = color;
-        ctx.lineWidth = 1.2;
-        ctx.beginPath();
-        ctx.roundRect(centerX - width * 0.5, centerY - 10, width, 20, 5);
-        ctx.fill();
-        ctx.stroke();
+            : this.mismatched
+              ? 'POLARITY ERROR'
+              : awaitingLight
+                ? 'PAIR OK • ALIGN λ'
+                : this.lightAligned
+                  ? 'λ OK • PAIR +/−'
+                  : 'BRIDGE STANDBY';
+
+      ctx.save();
+      ctx.font = '700 9px "Segoe UI", system-ui, sans-serif';
+      const w = Math.max(96, ctx.measureText(label).width + 20);
+      const h = 26;
+
+      ctx.fillStyle = 'rgba(7, 11, 22, 0.94)';
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 1.25;
+      ctx.beginPath();
+      ctx.roundRect(cx - w * 0.5, cy - h * 0.5, w, h, 5);
+      ctx.fill();
+      ctx.stroke();
+
+      // Mini stability progress bar at bottom of badge
+      const barW = w - 12;
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(cx - barW * 0.5, cy + 6, barW, 3);
+      if (this.stabilityLevel > 0) {
         ctx.fillStyle = color;
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(label, centerX, centerY + 0.5);
-        ctx.restore();
+        ctx.fillRect(cx - barW * 0.5, cy + 6, barW * this.stabilityLevel, 3);
       }
+
+      // Status text
+      ctx.fillStyle = color === '#476080' ? '#94a3b8' : color;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(label, cx, cy - 3);
+      ctx.restore();
     }
   }
 
