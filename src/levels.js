@@ -360,6 +360,21 @@
               { bandIndex: 4, angleOffset: 0, lateralOffset: 0, target: { x: 708, y: 600 } },
               { bandIndex: 1, angleOffset: -0.05, lateralOffset: 6, target: { x: 758, y: 580 } }
             ]
+          },
+          {
+            x: 898,
+            y: 392,
+            radius: 22,
+            angle: -Math.PI * 0.5 + 0.38,
+            spread: 0.22,
+            solid: false,
+            label: 'SPEC-D3',
+            rail: { axis: 'y', minY: 295, maxY: 505 },
+            bands: [
+              { bandIndex: 3, angleOffset: -0.04, lateralOffset: -6 },
+              { bandIndex: 2, angleOffset: 0, lateralOffset: 0 },
+              { bandIndex: 0, angleOffset: 0.04, lateralOffset: 6 }
+            ]
           }
         ],
         locks: [

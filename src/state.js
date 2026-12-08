@@ -508,9 +508,15 @@
       if (environment) {
         const newlyUnlocked = environment.update(dt, this.session.nodesCollected, barriers);
         if (newlyUnlocked.length > 0) {
+          for (const lock of newlyUnlocked) {
+            if (!lock.scoredOnce) {
+              lock.scoredOnce = true;
+              this.session.score += 250;
+            }
+          }
           const lock = newlyUnlocked[0];
           this.showBanner(
-            `${lock.element} ELEMENTAL LOCK DISENGAGED — PASSAGE OPEN`,
+            `${lock.element} ABSORPTION PATTERN MATCHED — LOCK DISENGAGED (+250)`,
             lock.color,
             2.4
           );
