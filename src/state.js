@@ -1172,6 +1172,7 @@
           lines: [
             '• Match every Polarity Block (+ / −) into its corresponding Conduit Slot to energize the grid.',
             '• Collect all glowing Spectral Nodes with your probe while avoiding steel conduit baffles & locks.',
+            '• Match each absorption notch with a beam of the same wavelength; wrong bands flash red.',
             '• Complete both Nodes and Conduit Slots within Par Time to maximize your sector score.'
           ]
         },

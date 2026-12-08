@@ -529,12 +529,21 @@
         if (lock.active && Conduit.Collision.pointInRect(mx, my, lock)) {
           input._arenaClickConsumed = true;
           lock.triggerCollisionFlash();
-          const remaining = Math.max(0, lock.unlockAtNodes - session.nodesCollected);
-          onNotify(
-            `${lock.element} LOCK SEALED — CALIBRATE ${remaining} MORE NODE${remaining === 1 ? '' : 'S'}`,
-            lock.color,
-            2.0
-          );
+          if (lock.absorptionLines.length > 0) {
+            const remaining = lock.absorptionLines.filter((line) => !line.matched).length;
+            onNotify(
+              `${lock.element} ABSORPTION LOCK — MATCH ${remaining} MORE LINE${remaining === 1 ? '' : 'S'} WITH THE SAME WAVELENGTH`,
+              lock.color,
+              2.4
+            );
+          } else {
+            const remaining = Math.max(0, lock.unlockAtNodes - session.nodesCollected);
+            onNotify(
+              `${lock.element} LOCK SEALED — CALIBRATE ${remaining} MORE NODE${remaining === 1 ? '' : 'S'}`,
+              lock.color,
+              2.0
+            );
+          }
           return;
         }
       }

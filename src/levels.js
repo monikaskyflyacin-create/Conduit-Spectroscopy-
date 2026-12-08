@@ -79,7 +79,14 @@
           }
         ],
         locks: [
-          { x: 930, y: 310, width: 26, height: 164, element: 'CYAN', unlockAtNodes: 3 }
+          {
+            x: 930,
+            y: 310,
+            width: 26,
+            height: 164,
+            element: 'CYAN',
+            absorptionPattern: [0, 1, 2]
+          }
         ]
       }
     },
@@ -157,7 +164,14 @@
           }
         ],
         locks: [
-          { x: 880, y: 310, width: 28, height: 164, element: 'EMERALD', unlockAtNodes: 4 }
+          {
+            x: 880,
+            y: 310,
+            width: 28,
+            height: 164,
+            element: 'EMERALD',
+            absorptionPattern: [1, 0, 2]
+          }
         ]
       }
     },
@@ -238,8 +252,22 @@
           }
         ],
         locks: [
-          { x: 550, y: 240, width: 100, height: 24, element: 'AMBER', unlockAtNodes: 2 },
-          { x: 550, y: 520, width: 100, height: 24, element: 'AMBER', unlockAtNodes: 2 }
+          {
+            x: 550,
+            y: 240,
+            width: 100,
+            height: 24,
+            element: 'AMBER',
+            absorptionPattern: [2, 0]
+          },
+          {
+            x: 550,
+            y: 520,
+            width: 100,
+            height: 24,
+            element: 'AMBER',
+            absorptionPattern: [3, 2]
+          }
         ]
       }
     },
@@ -335,7 +363,14 @@
           }
         ],
         locks: [
-          { x: 980, y: 80, width: 26, height: 150, element: 'CRIMSON', unlockAtNodes: 5 }
+          {
+            x: 980,
+            y: 80,
+            width: 26,
+            height: 150,
+            element: 'CRIMSON',
+            absorptionPattern: [3, 2, 0]
+          }
         ]
       }
     },
@@ -450,8 +485,22 @@
           }
         ],
         locks: [
-          { x: 500, y: 294, width: 24, height: 196, element: 'VIOLET', unlockAtNodes: 6 },
-          { x: 676, y: 294, width: 24, height: 196, element: 'VIOLET', unlockAtNodes: 6 }
+          {
+            x: 500,
+            y: 294,
+            width: 24,
+            height: 196,
+            element: 'VIOLET',
+            absorptionPattern: [4, 0, 1]
+          },
+          {
+            x: 676,
+            y: 294,
+            width: 24,
+            height: 196,
+            element: 'VIOLET',
+            absorptionPattern: [4, 2, 3]
+          }
         ]
       }
     }

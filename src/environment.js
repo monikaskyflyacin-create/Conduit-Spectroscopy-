@@ -29,7 +29,7 @@
     }
 
     /**
-     * Updates all animated environment elements and checks lock states.
+     * Updates all animated environment elements and evaluates absorption lock patterns.
      * @param {number} dt
      * @param {number} nodesCollected
      * @param {Array} [barriers]
@@ -45,11 +45,6 @@
       for (const conduit of this.conduits) {
         conduit.update(dt);
       }
-      for (const lock of this.locks) {
-        if (lock.update(dt, nodesCollected)) {
-          newlyUnlocked.push(lock);
-        }
-      }
 
       const activeObstacles = [...(barriers || [])];
       for (const lock of this.locks) {
@@ -59,7 +54,40 @@
         spec.update(dt, this.bounds, activeObstacles);
       }
 
+      for (const lock of this.locks) {
+        if (lock.update(dt, nodesCollected, this.spectroscopes)) {
+          newlyUnlocked.push(lock);
+        }
+      }
+
       return newlyUnlocked;
+    }
+
+    /**
+     * Returns aggregate absorption line & lock completion counts.
+     */
+    getAbsorptionSummary() {
+      let matchedLines = 0;
+      let totalLines = 0;
+      let unlockedLocks = 0;
+      let hasMismatch = false;
+
+      for (const lock of this.locks) {
+        if (lock.unlocked) unlockedLocks += 1;
+        for (const line of lock.absorptionLines) {
+          totalLines += 1;
+          if (lock.unlocked || line.matched) matchedLines += 1;
+          if (!lock.unlocked && line.mismatched) hasMismatch = true;
+        }
+      }
+
+      return {
+        matchedLines,
+        totalLines,
+        unlockedLocks,
+        totalLocks: this.locks.length,
+        hasMismatch
+      };
     }
 
     /**
@@ -343,12 +371,13 @@
   }
 
   /**
-   * Elemental Lock Gate: seals a trench passage until a threshold of nodes is calibrated.
-   * Acts as a solid rect collider while locked, then retracts smoothly when unlocked.
+   * Elemental Lock Gate with configurable spectral absorption line patterns.
+   * Players align dispersed spectroscope light bands to matching absorption lines
+   * to disengage the lock. Displays distinct visual feedback for matches and mismatches.
    */
   class ElementalLock {
     /**
-     * @param {{ x:number, y:number, width:number, height:number, element:string, color:string, unlockAtNodes:number }} opts
+     * @param {Object} opts
      */
     constructor(opts) {
       this.tag = 'elemental-lock';
@@ -357,14 +386,49 @@
       this.y = opts.y;
       this.width = opts.width;
       this.height = opts.height;
-      this.element = opts.element || 'CYAN';
+      this.element = opts.element || 'ARGON';
+      this.elementSymbol = opts.elementSymbol || this.element.slice(0, 2);
       this.color = opts.color || Conduit.Config.COLORS.ACCENT_CYAN;
       this.unlockAtNodes = opts.unlockAtNodes || 1;
       this.unlocked = false;
       this.active = true;
       this.openProgress = 0;
       this.hitFlash = 0;
+      this.mismatchPulse = 0;
       this.pulsePhase = Math.random() * Math.PI * 2;
+      this.scoredOnce = false;
+
+      const pattern = Array.isArray(opts.absorptionPattern) ? opts.absorptionPattern : [];
+      this.absorptionLines = this._buildAbsorptionLines(pattern);
+    }
+
+    _buildAbsorptionLines(pattern) {
+      if (pattern.length === 0) return [];
+      const isHorizontal = this.width > this.height;
+      const span = isHorizontal ? this.width : this.height;
+      const padding = Math.min(26, span * 0.22);
+      const usable = Math.max(10, span - padding * 2);
+
+      return pattern.map((rawBandIdx, idx) => {
+        const bandIdx = rawBandIdx % Conduit.Config.SPECTRUM_BANDS.length;
+        const spec = Conduit.Config.SPECTRUM_BANDS[bandIdx];
+        const nmMatch = spec.name.match(/\d+nm/);
+        const t = pattern.length === 1 ? 0.5 : idx / (pattern.length - 1);
+        const posAlong = padding + t * usable;
+
+        return {
+          index: idx,
+          bandIndex: bandIdx,
+          color: spec.color,
+          wavelength: nmMatch ? nmMatch[0] : spec.name,
+          x: isHorizontal ? this.x + posAlong : this.x + this.width * 0.5,
+          y: isHorizontal ? this.y + this.height * 0.5 : this.y + posAlong,
+          matched: false,
+          mismatched: false,
+          mismatchWavelength: '',
+          matchAnim: 0
+        };
+      });
     }
 
     triggerCollisionFlash() {
@@ -372,18 +436,88 @@
     }
 
     /**
+     * Evaluates all dispersed spectroscope rays against this lock's absorption lines.
+     * @param {Array} spectroscopes
+     */
+    _evaluateAbsorptionLines(spectroscopes) {
+      if (this.absorptionLines.length === 0 || !spectroscopes) return;
+
+      const isHorizontal = this.width > this.height;
+      const expandedRect = {
+        x: this.x - 5,
+        y: this.y - 5,
+        width: this.width + 10,
+        height: this.height + 10
+      };
+
+      for (const line of this.absorptionLines) {
+        line.matched = false;
+        line.mismatched = false;
+        line.mismatchWavelength = '';
+      }
+
+      for (const spec of spectroscopes) {
+        for (const band of spec.bands) {
+          if (!Conduit.Collision.pointInRect(band.endX, band.endY, expandedRect)) {
+            continue;
+          }
+
+          for (const line of this.absorptionLines) {
+            const transverseDist = isHorizontal
+              ? Math.abs(band.endX - line.x)
+              : Math.abs(band.endY - line.y);
+
+            if (transverseDist <= 18) {
+              if (band.bandIndex === line.bandIndex) {
+                line.matched = true;
+              } else if (!line.matched) {
+                line.mismatched = true;
+                line.mismatchWavelength = band.wavelength;
+              }
+            }
+          }
+        }
+      }
+
+      for (const line of this.absorptionLines) {
+        if (line.matched) {
+          line.mismatched = false;
+          line.mismatchWavelength = '';
+        }
+      }
+    }
+
+    /**
      * @param {number} dt
      * @param {number} nodesCollected
+     * @param {Array} [spectroscopes]
      * @returns {boolean} True on the exact tick the lock disengages.
      */
-    update(dt, nodesCollected) {
+    update(dt, nodesCollected, spectroscopes) {
       this.pulsePhase += dt * 4;
       if (this.hitFlash > 0) {
         this.hitFlash = Math.max(0, this.hitFlash - dt * 4);
       }
 
+      let hasMismatch = false;
+      if (!this.unlocked && this.absorptionLines.length > 0) {
+        this._evaluateAbsorptionLines(spectroscopes);
+        for (const line of this.absorptionLines) {
+          const targetAnim = line.matched ? 1 : 0;
+          line.matchAnim += (targetAnim - line.matchAnim) * Math.min(1, dt * 12);
+          if (line.mismatched) hasMismatch = true;
+        }
+      }
+
+      this.mismatchPulse = hasMismatch ? Math.min(1, this.mismatchPulse + dt * 6) : Math.max(0, this.mismatchPulse - dt * 5);
+
       let justUnlocked = false;
-      if (!this.unlocked && nodesCollected >= this.unlockAtNodes) {
+      const shouldUnlock =
+        this.absorptionLines.length > 0
+          ? this.absorptionLines.every((line) => line.matched)
+          : nodesCollected >= this.unlockAtNodes;
+
+      if (!this.unlocked && shouldUnlock) {
         this.unlocked = true;
         this.active = false;
         justUnlocked = true;
@@ -415,48 +549,153 @@
       ctx.globalAlpha = 1;
 
       // Retracting dual energy barrier leaves
-      const leafColor = this.hitFlash > 0 ? '#fb7185' : this.color;
-      ctx.fillStyle = 'rgba(13, 21, 38, 0.9)';
+      const hasMismatch = this.mismatchPulse > 0.15;
+      const leafColor =
+        this.hitFlash > 0 || hasMismatch ? Conduit.Config.COLORS.ACCENT_ROSE : this.color;
+      ctx.fillStyle = 'rgba(13, 21, 38, 0.92)';
       ctx.strokeStyle = leafColor;
       ctx.lineWidth = 2;
       ctx.shadowColor = leafColor;
       ctx.shadowBlur = 12 * pulse;
 
       if (isHorizontal) {
-        const leafW = (this.width * 0.5) * remaining;
+        const leafW = this.width * 0.5 * remaining;
         ctx.fillRect(this.x, this.y, leafW, this.height);
         ctx.strokeRect(this.x, this.y, leafW, this.height);
         ctx.fillRect(this.x + this.width - leafW, this.y, leafW, this.height);
         ctx.strokeRect(this.x + this.width - leafW, this.y, leafW, this.height);
       } else {
-        const leafH = (this.height * 0.5) * remaining;
+        const leafH = this.height * 0.5 * remaining;
         ctx.fillRect(this.x, this.y, this.width, leafH);
         ctx.strokeRect(this.x, this.y, this.width, leafH);
         ctx.fillRect(this.x, this.y + this.height - leafH, this.width, leafH);
         ctx.strokeRect(this.x, this.y + this.height - leafH, this.width, leafH);
       }
 
-      // Center elemental sigil & required node badge while locked
+      ctx.shadowBlur = 0;
+
+      // Render absorption spectrum notches & live match/mismatch feedback while locked
       if (!this.unlocked) {
-        const cx = this.x + this.width * 0.5;
-        const cy = this.y + this.height * 0.5;
-        ctx.shadowBlur = 0;
+        if (this.absorptionLines.length > 0) {
+          this._renderAbsorptionPattern(ctx, isHorizontal, pulse);
+        } else {
+          const cx = this.x + this.width * 0.5;
+          const cy = this.y + this.height * 0.5;
+          ctx.fillStyle = '#070b16';
+          ctx.strokeStyle = leafColor;
+          ctx.lineWidth = 1.8;
+          ctx.beginPath();
+          ctx.arc(cx, cy, 15, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
 
-        ctx.fillStyle = '#070b16';
-        ctx.strokeStyle = leafColor;
-        ctx.lineWidth = 1.8;
-        ctx.beginPath();
-        ctx.arc(cx, cy, 15, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillStyle = leafColor;
-        ctx.font = '700 10px "Segoe UI", system-ui, sans-serif';
-        ctx.fillText(`${this.unlockAtNodes}`, cx, cy + 0.5);
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillStyle = leafColor;
+          ctx.font = '700 10px "Segoe UI", system-ui, sans-serif';
+          ctx.fillText(`${this.unlockAtNodes}`, cx, cy + 0.5);
+        }
       }
 
+      ctx.restore();
+    }
+
+    _renderAbsorptionPattern(ctx, isHorizontal, pulse) {
+      let matchedCount = 0;
+
+      for (const line of this.absorptionLines) {
+        if (line.matched) matchedCount += 1;
+
+        ctx.save();
+        ctx.translate(line.x, line.y);
+
+        // Absorption notch backing slit
+        const notchW = isHorizontal ? 10 : this.width + 6;
+        const notchH = isHorizontal ? this.height + 6 : 10;
+        ctx.fillStyle = '#050811';
+        ctx.strokeStyle = line.mismatched
+          ? Conduit.Config.COLORS.ACCENT_ROSE
+          : line.matched
+            ? Conduit.Config.COLORS.ACCENT_EMERALD
+            : line.color;
+        ctx.lineWidth = line.matched || line.mismatched ? 2.4 : 1.6;
+
+        if (line.matched) {
+          ctx.shadowColor = line.color;
+          ctx.shadowBlur = 14;
+        } else if (line.mismatched) {
+          ctx.shadowColor = Conduit.Config.COLORS.ACCENT_ROSE;
+          ctx.shadowBlur = 14 * pulse;
+        }
+
+        ctx.beginPath();
+        ctx.roundRect(-notchW * 0.5, -notchH * 0.5, notchW, notchH, 4);
+        ctx.fill();
+        ctx.stroke();
+        ctx.shadowBlur = 0;
+
+        // Inner spectral absorption band indicator
+        ctx.fillStyle = line.matched ? '#ffffff' : line.color;
+        ctx.globalAlpha = line.matched ? 0.95 : 0.65;
+        ctx.fillRect(
+          isHorizontal ? -2 : -notchW * 0.34,
+          isHorizontal ? -notchH * 0.34 : -2,
+          isHorizontal ? 4 : notchW * 0.68,
+          isHorizontal ? notchH * 0.68 : 4
+        );
+        ctx.globalAlpha = 1;
+
+        // Match checkmark or Mismatch warning tag
+        if (line.matched) {
+          ctx.fillStyle = Conduit.Config.COLORS.ACCENT_EMERALD;
+          ctx.beginPath();
+          ctx.arc(0, 0, 5.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#050811';
+          ctx.font = '800 8px "Segoe UI", system-ui, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('✓', 0, 0.5);
+        } else if (line.mismatched) {
+          const offsetX = isHorizontal ? 0 : 28;
+          const offsetY = isHorizontal ? -20 : 0;
+          ctx.fillStyle = 'rgba(15, 10, 20, 0.94)';
+          ctx.strokeStyle = Conduit.Config.COLORS.ACCENT_ROSE;
+          ctx.lineWidth = 1.25;
+          const tagText = `${line.mismatchWavelength}≠${line.wavelength}`;
+          ctx.font = '700 9px "Segoe UI", system-ui, sans-serif';
+          const tw = ctx.measureText(tagText).width + 10;
+          ctx.beginPath();
+          ctx.roundRect(offsetX - tw * 0.5, offsetY - 9, tw, 18, 4);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = Conduit.Config.COLORS.ACCENT_ROSE;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(tagText, offsetX, offsetY + 0.5);
+        }
+
+        ctx.restore();
+      }
+
+      // Element header badge above/beside the lock
+      const bx = this.x + this.width * 0.5;
+      const by = this.y - 14;
+      const badge = `${this.elementSymbol} ${matchedCount}/${this.absorptionLines.length}`;
+      ctx.save();
+      ctx.font = '700 10px "Segoe UI", system-ui, sans-serif';
+      const bw = ctx.measureText(badge).width + 14;
+      ctx.fillStyle = 'rgba(7, 11, 22, 0.92)';
+      ctx.strokeStyle = this.mismatchPulse > 0.15 ? Conduit.Config.COLORS.ACCENT_ROSE : this.color;
+      ctx.lineWidth = 1.25;
+      ctx.beginPath();
+      ctx.roundRect(bx - bw * 0.5, by - 9, bw, 18, 4);
+      ctx.fill();
+      ctx.stroke();
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillText(badge, bx, by + 0.5);
       ctx.restore();
     }
   }

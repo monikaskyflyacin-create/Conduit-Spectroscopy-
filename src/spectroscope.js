@@ -53,10 +53,14 @@
       ];
 
       this.bands = (opts.bands || defaultBands).map((b, idx) => {
-        const spec = Conduit.Config.SPECTRUM_BANDS[b.bandIndex % Conduit.Config.SPECTRUM_BANDS.length];
+        const bandIdx = b.bandIndex % Conduit.Config.SPECTRUM_BANDS.length;
+        const spec = Conduit.Config.SPECTRUM_BANDS[bandIdx];
+        const nmMatch = spec.name.match(/\d+nm/);
         return {
           index: idx,
+          bandIndex: bandIdx,
           name: spec.name,
+          wavelength: nmMatch ? nmMatch[0] : spec.name,
           color: spec.color,
           angleOffset: b.angleOffset || 0,
           lateralOffset: b.lateralOffset || 0,
