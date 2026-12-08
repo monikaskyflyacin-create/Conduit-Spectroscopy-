@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Conduit Spectroscope</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <main class="game-shell" aria-label="Conduit Spectroscope Game Viewport">
+    <div class="canvas-frame">
+      <canvas
+        id="gameCanvas"
+        width="1200"
+        height="720"
+        tabindex="0"
+        aria-label="Conduit Spectroscope 2D Game Canvas"
+      ></canvas>
+    </div>
+  </main>
+
+  <!-- Core Architecture Modules (Phase 01 Foundation) -->
+  <script defer src="src/config.js"></script>
+  <script defer src="src/input.js"></script>
+  <script defer src="src/collision.js"></script>
+  <script defer src="src/entities.js"></script>
+  <script defer src="src/levels.js"></script>
+  <script defer src="src/hud.js"></script>
+  <script defer src="src/state.js"></script>
+  <script defer src="src/game.js"></script>
+  <script defer src="script.js"></script>
+</body>
+</html>
