@@ -8,8 +8,9 @@
 
   Conduit.Config = Object.freeze({
     GAME_TITLE: 'CONDUIT SPECTROSCOPE',
-    VERSION: 'Phase 01 — Core Architecture',
+    VERSION: 'Phase 02 — Substation Menu & Navigation',
     TOTAL_LEVELS: 5,
+    STORAGE_KEY: 'conduit_spectroscope_progress_v1',
 
     VIEWPORT: Object.freeze({
       WIDTH: 1200,
@@ -26,6 +27,7 @@
     STATES: Object.freeze({
       MENU: 'MENU',
       LEVEL_SELECT: 'LEVEL_SELECT',
+      INSTRUCTIONS: 'INSTRUCTIONS',
       PLAYING: 'PLAYING',
       PAUSED: 'PAUSED',
       LEVEL_COMPLETE: 'LEVEL_COMPLETE',
@@ -39,12 +41,14 @@
     }),
 
     COLORS: Object.freeze({
-      BG_DEEP: '#070b16',
-      BG_ARENA: '#0b1222',
+      BG_DEEP: '#050811',
+      BG_ARENA: '#0a101f',
+      SUBSTATION_STEEL: '#111a2e',
+      SUBSTATION_TRIM: '#1e2c48',
       GRID_LINE: 'rgba(148, 163, 184, 0.08)',
       GRID_MAJOR: 'rgba(56, 189, 248, 0.14)',
-      HUD_BG: 'rgba(9, 14, 28, 0.94)',
-      PANEL_BG: 'rgba(15, 23, 42, 0.88)',
+      HUD_BG: 'rgba(8, 13, 26, 0.95)',
+      PANEL_BG: 'rgba(12, 19, 36, 0.92)',
       PANEL_BORDER: '#243454',
       TEXT_PRIMARY: '#f1f5f9',
       TEXT_SECONDARY: '#94a3b8',

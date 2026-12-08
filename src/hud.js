@@ -47,8 +47,9 @@
      * @param {CanvasRenderingContext2D} ctx
      * @param {Object} session
      * @param {Object} activeLevel
+     * @param {Conduit.InputManager} [input]
      */
-    render(ctx, session, activeLevel) {
+    render(ctx, session, activeLevel, input) {
       const { WIDTH, HUD_HEIGHT } = Conduit.Config.VIEWPORT;
       const bandColor = activeLevel ? activeLevel.band.color : Conduit.Config.COLORS.ACCENT_CYAN;
 
@@ -108,15 +109,16 @@
 
       // Right: Interactive HUD buttons
       for (const btn of this.buttons) {
-        ctx.fillStyle = '#131d33';
-        ctx.strokeStyle = '#2d4166';
-        ctx.lineWidth = 1.25;
+        const hovered = input ? input.isMouseOver(btn) : false;
+        ctx.fillStyle = hovered ? '#1e2e4d' : '#131d33';
+        ctx.strokeStyle = hovered ? bandColor : '#2d4166';
+        ctx.lineWidth = hovered ? 1.6 : 1.25;
         ctx.beginPath();
         ctx.roundRect(btn.x, btn.y, btn.width, btn.height, 6);
         ctx.fill();
         ctx.stroke();
 
-        ctx.fillStyle = '#e2e8f0';
+        ctx.fillStyle = hovered ? '#ffffff' : '#e2e8f0';
         ctx.font = '600 11px "Segoe UI", system-ui, sans-serif';
         ctx.textAlign = 'center';
         ctx.fillText(btn.label, btn.x + btn.width * 0.5, btn.y + btn.height * 0.5 + 0.5);

@@ -1,5 +1,5 @@
 /**
- * Five-Level Architecture & Level Manager for Conduit Spectroscope.
+ * Five-Level Architecture, Progression Unlocking & Level Manager for Conduit Spectroscope.
  */
 (function (global) {
   'use strict';
@@ -9,9 +9,11 @@
   const LEVEL_DEFINITIONS = [
     {
       number: 1,
+      sectorCode: 'SEC-01',
       name: 'Prism Initiation',
       subtitle: 'Baseline Cyan 488nm conduit calibration chamber',
       bandIndex: 0,
+      voltage: '138 kV',
       parTime: 25,
       spawn: { x: 140, y: 392 },
       barriers: [
@@ -28,9 +30,11 @@
     },
     {
       number: 2,
+      sectorCode: 'SEC-02',
       name: 'Refraction Split',
       subtitle: 'Dual-baffle Emerald 532nm optical corridor',
       bandIndex: 1,
+      voltage: '230 kV',
       parTime: 30,
       spawn: { x: 120, y: 170 },
       barriers: [
@@ -50,9 +54,11 @@
     },
     {
       number: 3,
+      sectorCode: 'SEC-03',
       name: 'Amber Resonance',
       subtitle: 'Cross-lattice Amber 589nm dispersion array',
       bandIndex: 2,
+      voltage: '345 kV',
       parTime: 35,
       spawn: { x: 600, y: 392 },
       barriers: [
@@ -73,9 +79,11 @@
     },
     {
       number: 4,
+      sectorCode: 'SEC-04',
       name: 'Crimson Harmonic',
       subtitle: 'Staggered Crimson 633nm wave-guide maze',
       bandIndex: 3,
+      voltage: '500 kV',
       parTime: 40,
       spawn: { x: 110, y: 610 },
       barriers: [
@@ -96,9 +104,11 @@
     },
     {
       number: 5,
+      sectorCode: 'SEC-05',
       name: 'Violet Convergence',
       subtitle: 'High-frequency Violet 405nm spectroscope core',
       bandIndex: 4,
+      voltage: '765 kV',
       parTime: 45,
       spawn: { x: 120, y: 392 },
       barriers: [
@@ -125,14 +135,65 @@
     constructor() {
       this.definitions = LEVEL_DEFINITIONS;
       this.currentLevelNumber = 1;
+      this.highestUnlocked = 1;
       this.stats = new Map();
 
+      this._initDefaultStats();
+      this._loadProgress();
+    }
+
+    _initDefaultStats() {
+      this.highestUnlocked = 1;
+      this.stats.clear();
       for (const def of this.definitions) {
         this.stats.set(def.number, {
           completed: false,
           bestScore: 0,
           bestTime: null
         });
+      }
+    }
+
+    _loadProgress() {
+      try {
+        const raw = global.localStorage.getItem(Conduit.Config.STORAGE_KEY);
+        if (!raw) return;
+        const data = JSON.parse(raw);
+        if (typeof data.highestUnlocked === 'number') {
+          this.highestUnlocked = Math.max(1, Math.min(this.definitions.length, data.highestUnlocked));
+        }
+        if (data.stats && typeof data.stats === 'object') {
+          for (const def of this.definitions) {
+            const saved = data.stats[def.number];
+            if (saved) {
+              this.stats.set(def.number, {
+                completed: Boolean(saved.completed),
+                bestScore: Number(saved.bestScore) || 0,
+                bestTime: typeof saved.bestTime === 'number' ? saved.bestTime : null
+              });
+            }
+          }
+        }
+      } catch (_err) {
+        // Storage unavailable or blocked; keep in-memory progression
+      }
+    }
+
+    _saveProgress() {
+      try {
+        const serializedStats = {};
+        for (const [num, entry] of this.stats.entries()) {
+          serializedStats[num] = entry;
+        }
+        global.localStorage.setItem(
+          Conduit.Config.STORAGE_KEY,
+          JSON.stringify({
+            highestUnlocked: this.highestUnlocked,
+            stats: serializedStats
+          })
+        );
+      } catch (_err) {
+        // Ignore storage write errors
       }
     }
 
@@ -144,6 +205,34 @@
       return this.definitions;
     }
 
+    getHighestUnlocked() {
+      return this.highestUnlocked;
+    }
+
+    /**
+     * Returns true if the requested level (1..5) is currently unlocked.
+     * @param {number} levelNumber
+     */
+    isLevelUnlocked(levelNumber) {
+      return levelNumber >= 1 && levelNumber <= this.highestUnlocked;
+    }
+
+    getCompletedCount() {
+      let count = 0;
+      for (const entry of this.stats.values()) {
+        if (entry.completed) count += 1;
+      }
+      return count;
+    }
+
+    getTotalBestScore() {
+      let total = 0;
+      for (const entry of this.stats.values()) {
+        total += entry.bestScore || 0;
+      }
+      return total;
+    }
+
     getLevelConfig(levelNumber) {
       return this.definitions.find((lvl) => lvl.number === levelNumber) || this.definitions[0];
     }
@@ -152,6 +241,12 @@
       return this.stats.get(levelNumber);
     }
 
+    /**
+     * Records level completion, updates best stats, and unlocks the next sector.
+     * @param {number} levelNumber
+     * @param {number} score
+     * @param {number} elapsedTime
+     */
     recordCompletion(levelNumber, score, elapsedTime) {
       const entry = this.stats.get(levelNumber);
       if (!entry) return;
@@ -160,6 +255,19 @@
       if (entry.bestTime === null || elapsedTime < entry.bestTime) {
         entry.bestTime = elapsedTime;
       }
+      if (levelNumber >= this.highestUnlocked && levelNumber < this.definitions.length) {
+        this.highestUnlocked = levelNumber + 1;
+      }
+      this._saveProgress();
+    }
+
+    /**
+     * Resets all campaign progression back to Sector 01 unlocked only.
+     */
+    resetProgress() {
+      this._initDefaultStats();
+      this.currentLevelNumber = 1;
+      this._saveProgress();
     }
 
     /**

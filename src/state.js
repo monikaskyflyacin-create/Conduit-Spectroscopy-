@@ -14,6 +14,7 @@
       this.game = game;
       this.STATES = Conduit.Config.STATES;
       this.currentState = this.STATES.MENU;
+      this.theme = new Conduit.SubstationTheme();
 
       // Active level runtime state
       this.activeLevel = null;
@@ -24,14 +25,26 @@
         elapsedTime: 0,
         nodesCollected: 0,
         nodesTotal: 0,
-        integrity: Conduit.Config.PLAYER.MAX_INTEGRITY
+        integrity: Conduit.Config.PLAYER.MAX_INTEGRITY,
+        unlockedNewSector: false
       };
 
       // Menu / UI navigation cursor state
       this.menuSelection = 0;
       this.levelSelectIndex = 0;
       this.pauseSelection = 0;
+      this.completeSelection = 0;
       this.ambientPhase = 0;
+      this.instructionsReturnState = this.STATES.MENU;
+
+      // Transient feedback banner / lock warning
+      this.statusBanner = {
+        text: '',
+        color: Conduit.Config.COLORS.ACCENT_AMBER,
+        timer: 0
+      };
+      this.lockedShakeTimer = 0;
+      this.lockedShakeIndex = -1;
     }
 
     /**
@@ -42,14 +55,41 @@
       this.currentState = nextState;
       if (nextState === this.STATES.PAUSED) {
         this.pauseSelection = 0;
+      } else if (nextState === this.STATES.LEVEL_COMPLETE) {
+        this.completeSelection = 0;
+      } else if (nextState === this.STATES.LEVEL_SELECT) {
+        this.levelSelectIndex = Math.max(0, this.game.levelManager.getHighestUnlocked() - 1);
       }
     }
 
     /**
-     * Starts or restarts an individual level (1..5).
+     * Displays a temporary status notification banner.
+     * @param {string} text
+     * @param {string} color
+     * @param {number} [duration]
+     */
+    showBanner(text, color, duration) {
+      this.statusBanner.text = text;
+      this.statusBanner.color = color || Conduit.Config.COLORS.ACCENT_CYAN;
+      this.statusBanner.timer = duration || 2.6;
+    }
+
+    /**
+     * Starts or restarts an individual level (1..5) if unlocked.
      * @param {number} levelNumber
      */
     startLevel(levelNumber) {
+      if (!this.game.levelManager.isLevelUnlocked(levelNumber)) {
+        this.lockedShakeIndex = levelNumber - 1;
+        this.lockedShakeTimer = 0.45;
+        this.showBanner(
+          `ACCESS DENIED: CALIBRATE SECTOR 0${levelNumber - 1} TO UNLOCK SECTOR 0${levelNumber}`,
+          Conduit.Config.COLORS.ACCENT_AMBER,
+          2.6
+        );
+        return false;
+      }
+
       const loaded = this.game.levelManager.loadLevel(levelNumber);
       this.activeLevel = loaded;
 
@@ -60,13 +100,36 @@
       this.session.nodesCollected = 0;
       this.session.nodesTotal = loaded.nodes.length;
       this.session.integrity = loaded.player.integrity;
+      this.session.unlockedNewSector = false;
 
       this.setState(this.STATES.PLAYING);
+      return true;
+    }
+
+    /**
+     * Resets campaign progression back to Sector 01 and launches Level 1 fresh.
+     */
+    restartCampaign() {
+      this.game.levelManager.resetProgress();
+      this.startLevel(1);
+      this.showBanner(
+        'SUBSTATION GRID RESET — SECTOR 01 ACTIVE',
+        Conduit.Config.COLORS.ACCENT_CYAN,
+        2.5
+      );
     }
 
     /** @param {number} dt */
     update(dt) {
       this.ambientPhase += dt;
+      this.theme.update(dt);
+
+      if (this.statusBanner.timer > 0) {
+        this.statusBanner.timer = Math.max(0, this.statusBanner.timer - dt);
+      }
+      if (this.lockedShakeTimer > 0) {
+        this.lockedShakeTimer = Math.max(0, this.lockedShakeTimer - dt);
+      }
 
       // Global debug HUD toggle (F3)
       if (this.game.input.wasKeyPressed('F3')) {
@@ -79,6 +142,9 @@
           break;
         case this.STATES.LEVEL_SELECT:
           this._updateLevelSelect();
+          break;
+        case this.STATES.INSTRUCTIONS:
+          this._updateInstructions();
           break;
         case this.STATES.PLAYING:
           this._updatePlaying(dt);
@@ -97,10 +163,65 @@
 
     _getMenuButtons() {
       const cx = Conduit.Config.VIEWPORT.WIDTH * 0.5;
+      const highest = this.game.levelManager.getHighestUnlocked();
+      const highestDef = this.game.levelManager.getLevelConfig(highest);
+
       return [
-        { id: 'play', label: 'LAUNCH LEVEL 1', x: cx - 150, y: 360, width: 300, height: 52 },
-        { id: 'select', label: 'SELECT LEVEL (1–5)', x: cx - 150, y: 428, width: 300, height: 52 }
+        {
+          id: 'play',
+          label: 'PLAY',
+          sublabel: `ENGAGE ${highestDef.sectorCode} — ${highestDef.name.toUpperCase()}`,
+          x: cx - 180,
+          y: 312,
+          width: 360,
+          height: 58,
+          accent: Conduit.Config.SPECTRUM_BANDS[highestDef.bandIndex].color
+        },
+        {
+          id: 'select',
+          label: 'LEVEL SELECTION',
+          sublabel: `SUBSTATION SECTORS (${highest}/${Conduit.Config.TOTAL_LEVELS} UNLOCKED)`,
+          x: cx - 180,
+          y: 382,
+          width: 360,
+          height: 58,
+          accent: Conduit.Config.COLORS.ACCENT_EMERALD
+        },
+        {
+          id: 'instructions',
+          label: 'INSTRUCTIONS',
+          sublabel: 'CONTROLS, TELEMETRY & SAFETY PROTOCOL',
+          x: cx - 180,
+          y: 452,
+          width: 360,
+          height: 58,
+          accent: Conduit.Config.COLORS.ACCENT_VIOLET
+        },
+        {
+          id: 'restart',
+          label: 'RESTART',
+          sublabel: 'RESET UNLOCKS & REBOOT FROM SECTOR 01',
+          x: cx - 180,
+          y: 522,
+          width: 360,
+          height: 58,
+          accent: Conduit.Config.COLORS.ACCENT_ROSE,
+          isDanger: true
+        }
       ];
+    }
+
+    _executeMenuAction(actionId) {
+      if (actionId === 'play') {
+        this.startLevel(this.game.levelManager.getHighestUnlocked());
+      } else if (actionId === 'select') {
+        this.setState(this.STATES.LEVEL_SELECT);
+      } else if (actionId === 'instructions') {
+        this.instructionsReturnState = this.STATES.MENU;
+        this.setState(this.STATES.INSTRUCTIONS);
+      } else if (actionId === 'restart') {
+        this.restartCampaign();
+      }
     }
 
     _updateMenu() {
@@ -114,22 +235,33 @@
         this.menuSelection = (this.menuSelection + 1) % buttons.length;
       }
 
-      // Direct keyboard shortcuts 1-5 to test any level immediately
-      for (let i = 1; i <= 5; i++) {
-        if (input.wasKeyPressed(`Digit${i}`)) {
-          this.startLevel(i);
-          return;
-        }
-      }
-
       if (input.wasKeyPressed('KeyL')) {
         this.setState(this.STATES.LEVEL_SELECT);
         return;
       }
+      if (input.wasAnyKeyPressed(['KeyI', 'KeyH'])) {
+        this.instructionsReturnState = this.STATES.MENU;
+        this.setState(this.STATES.INSTRUCTIONS);
+        return;
+      }
+      if (input.wasKeyPressed('KeyR')) {
+        this.restartCampaign();
+        return;
+      }
+
+      // Direct keyboard shortcuts 1-5 respect sector unlock status
+      for (let i = 1; i <= 5; i++) {
+        if (input.wasKeyPressed(`Digit${i}`)) {
+          if (!this.startLevel(i)) {
+            this.setState(this.STATES.LEVEL_SELECT);
+            this.levelSelectIndex = i - 1;
+          }
+          return;
+        }
+      }
 
       if (input.wasAnyKeyPressed(['Enter', 'Space'])) {
-        if (this.menuSelection === 0) this.startLevel(1);
-        else this.setState(this.STATES.LEVEL_SELECT);
+        this._executeMenuAction(buttons[this.menuSelection].id);
         return;
       }
 
@@ -138,20 +270,19 @@
           this.menuSelection = idx;
         }
         if (input.wasRectClicked(btn)) {
-          if (btn.id === 'play') this.startLevel(1);
-          else this.setState(this.STATES.LEVEL_SELECT);
+          this._executeMenuAction(btn.id);
         }
       });
     }
 
     _getLevelCards() {
       const cards = [];
-      const cardW = 196;
-      const cardH = 260;
-      const gap = 22;
+      const cardW = 192;
+      const cardH = 290;
+      const gap = 20;
       const totalW = cardW * 5 + gap * 4;
       const startX = (Conduit.Config.VIEWPORT.WIDTH - totalW) * 0.5;
-      const startY = 210;
+      const startY = 212;
 
       for (let i = 0; i < 5; i++) {
         cards.push({
@@ -165,19 +296,18 @@
       return cards;
     }
 
-    _getBackButton() {
+    _getLevelSelectNavButtons() {
+      const w = Conduit.Config.VIEWPORT.WIDTH;
       return {
-        x: 40,
-        y: 36,
-        width: 140,
-        height: 40
+        back: { x: 44, y: 38, width: 170, height: 42 },
+        instructions: { x: w - 234, y: 38, width: 190, height: 42 }
       };
     }
 
     _updateLevelSelect() {
       const input = this.game.input;
       const cards = this._getLevelCards();
-      const backBtn = this._getBackButton();
+      const nav = this._getLevelSelectNavButtons();
 
       if (input.wasKeyPressed('Escape')) {
         this.setState(this.STATES.MENU);
@@ -193,6 +323,7 @@
 
       for (let i = 1; i <= 5; i++) {
         if (input.wasKeyPressed(`Digit${i}`)) {
+          this.levelSelectIndex = i - 1;
           this.startLevel(i);
           return;
         }
@@ -203,8 +334,14 @@
         return;
       }
 
-      if (input.wasRectClicked(backBtn)) {
+      if (input.wasRectClicked(nav.back)) {
         this.setState(this.STATES.MENU);
+        return;
+      }
+
+      if (input.wasRectClicked(nav.instructions)) {
+        this.instructionsReturnState = this.STATES.LEVEL_SELECT;
+        this.setState(this.STATES.INSTRUCTIONS);
         return;
       }
 
@@ -216,6 +353,45 @@
           this.startLevel(card.levelNumber);
         }
       });
+    }
+
+    _getInstructionsButtons() {
+      const cx = Conduit.Config.VIEWPORT.WIDTH * 0.5;
+      const highest = this.game.levelManager.getHighestUnlocked();
+      return {
+        back: { x: cx - 220, y: 586, width: 200, height: 50 },
+        launch: {
+          x: cx + 20,
+          y: 586,
+          width: 220,
+          height: 50,
+          levelNumber: highest
+        }
+      };
+    }
+
+    _updateInstructions() {
+      const input = this.game.input;
+      const btns = this._getInstructionsButtons();
+
+      if (input.wasAnyKeyPressed(['Escape', 'Backspace'])) {
+        this.setState(this.instructionsReturnState || this.STATES.MENU);
+        return;
+      }
+
+      if (input.wasAnyKeyPressed(['Enter', 'Space'])) {
+        this.startLevel(btns.launch.levelNumber);
+        return;
+      }
+
+      if (input.wasRectClicked(btns.back)) {
+        this.setState(this.instructionsReturnState || this.STATES.MENU);
+        return;
+      }
+
+      if (input.wasRectClicked(btns.launch)) {
+        this.startLevel(btns.launch.levelNumber);
+      }
     }
 
     _updatePlaying(dt) {
@@ -280,6 +456,7 @@
       this.session.integrity = player.integrity;
 
       if (this.session.nodesTotal > 0 && this.session.nodesCollected >= this.session.nodesTotal) {
+        const prevUnlocked = this.game.levelManager.getHighestUnlocked();
         const timeBonus = Math.max(
           0,
           Math.round((this.activeLevel.config.parTime - this.session.elapsedTime) * 20)
@@ -290,6 +467,7 @@
           this.session.score,
           this.session.elapsedTime
         );
+        this.session.unlockedNewSector = this.game.levelManager.getHighestUnlocked() > prevUnlocked;
         this.setState(this.STATES.LEVEL_COMPLETE);
       }
     }
@@ -297,10 +475,11 @@
     _getPauseButtons() {
       const cx = Conduit.Config.VIEWPORT.WIDTH * 0.5;
       return [
-        { id: 'resume', label: 'RESUME', x: cx - 130, y: 290, width: 260, height: 46 },
-        { id: 'restart', label: 'RESTART LEVEL', x: cx - 130, y: 348, width: 260, height: 46 },
-        { id: 'levels', label: 'LEVEL SELECT', x: cx - 130, y: 406, width: 260, height: 46 },
-        { id: 'menu', label: 'MAIN MENU', x: cx - 130, y: 464, width: 260, height: 46 }
+        { id: 'resume', label: 'RESUME', sublabel: 'CONTINUE SIMULATION', x: cx - 150, y: 266, width: 300, height: 48 },
+        { id: 'restart', label: 'RESTART SECTOR', sublabel: 'RESET CURRENT CHAMBER', x: cx - 150, y: 324, width: 300, height: 48 },
+        { id: 'instructions', label: 'INSTRUCTIONS', sublabel: 'VIEW OPERATIONS MANUAL', x: cx - 150, y: 382, width: 300, height: 48 },
+        { id: 'levels', label: 'LEVEL SELECTION', sublabel: 'SWITCH SUBSTATION SECTOR', x: cx - 150, y: 440, width: 300, height: 48 },
+        { id: 'menu', label: 'MAIN MENU', sublabel: 'RETURN TO SUBSTATION HUB', x: cx - 150, y: 498, width: 300, height: 48 }
       ];
     }
 
@@ -334,7 +513,10 @@
     _executePauseAction(actionId) {
       if (actionId === 'resume') this.setState(this.STATES.PLAYING);
       else if (actionId === 'restart') this.startLevel(this.session.levelNumber);
-      else if (actionId === 'levels') this.setState(this.STATES.LEVEL_SELECT);
+      else if (actionId === 'instructions') {
+        this.instructionsReturnState = this.STATES.PAUSED;
+        this.setState(this.STATES.INSTRUCTIONS);
+      } else if (actionId === 'levels') this.setState(this.STATES.LEVEL_SELECT);
       else if (actionId === 'menu') this.setState(this.STATES.MENU);
     }
 
@@ -343,22 +525,41 @@
       const hasNext = this.session.levelNumber < this.game.levelManager.getLevelCount();
       const buttons = [];
       if (hasNext) {
-        buttons.push({ id: 'next', label: 'NEXT LEVEL', x: cx - 140, y: 420, width: 280, height: 48 });
+        buttons.push({
+          id: 'next',
+          label: `NEXT: SECTOR 0${this.session.levelNumber + 1}`,
+          sublabel: 'ADVANCE TO UNLOCKED CHAMBER',
+          x: cx - 150,
+          y: 396,
+          width: 300,
+          height: 50
+        });
       }
       buttons.push({
         id: 'replay',
-        label: 'REPLAY LEVEL',
-        x: cx - 140,
-        y: hasNext ? 480 : 420,
-        width: 280,
+        label: 'REPLAY SECTOR',
+        sublabel: 'IMPROVE TIME & SCORE',
+        x: cx - 150,
+        y: hasNext ? 456 : 408,
+        width: 300,
         height: 48
       });
       buttons.push({
         id: 'levels',
-        label: 'LEVEL SELECT',
-        x: cx - 140,
-        y: hasNext ? 540 : 480,
-        width: 280,
+        label: 'LEVEL SELECTION',
+        sublabel: 'CHOOSE SUBSTATION SECTOR',
+        x: cx - 150,
+        y: hasNext ? 514 : 466,
+        width: 300,
+        height: 48
+      });
+      buttons.push({
+        id: 'menu',
+        label: 'MAIN MENU',
+        sublabel: 'RETURN TO SUBSTATION HUB',
+        x: cx - 150,
+        y: hasNext ? 572 : 524,
+        width: 300,
         height: 48
       });
       return buttons;
@@ -369,9 +570,18 @@
       const buttons = this._getCompleteButtons();
       const hasNext = this.session.levelNumber < this.game.levelManager.getLevelCount();
 
+      if (input.wasAnyKeyPressed(['ArrowUp', 'KeyW'])) {
+        this.completeSelection = (this.completeSelection + buttons.length - 1) % buttons.length;
+      }
+      if (input.wasAnyKeyPressed(['ArrowDown', 'KeyS'])) {
+        this.completeSelection = (this.completeSelection + 1) % buttons.length;
+      }
+
       if (input.wasAnyKeyPressed(['Enter', 'Space'])) {
-        if (hasNext) this.startLevel(this.session.levelNumber + 1);
-        else this.setState(this.STATES.LEVEL_SELECT);
+        const chosen = buttons[this.completeSelection];
+        if (chosen) {
+          this._executeCompleteAction(chosen.id, hasNext);
+        }
         return;
       }
 
@@ -385,14 +595,19 @@
         return;
       }
 
-      for (const btn of buttons) {
+      buttons.forEach((btn, idx) => {
+        if (input.isMouseOver(btn)) this.completeSelection = idx;
         if (input.wasRectClicked(btn)) {
-          if (btn.id === 'next') this.startLevel(this.session.levelNumber + 1);
-          else if (btn.id === 'replay') this.startLevel(this.session.levelNumber);
-          else this.setState(this.STATES.LEVEL_SELECT);
-          return;
+          this._executeCompleteAction(btn.id, hasNext);
         }
-      }
+      });
+    }
+
+    _executeCompleteAction(actionId, hasNext) {
+      if (actionId === 'next' && hasNext) this.startLevel(this.session.levelNumber + 1);
+      else if (actionId === 'replay') this.startLevel(this.session.levelNumber);
+      else if (actionId === 'levels') this.setState(this.STATES.LEVEL_SELECT);
+      else this.setState(this.STATES.MENU);
     }
 
     _updateGameOver() {
@@ -420,26 +635,54 @@
         case this.STATES.LEVEL_SELECT:
           this._renderLevelSelect(ctx);
           break;
+        case this.STATES.INSTRUCTIONS:
+          this._renderInstructions(ctx);
+          break;
         case this.STATES.PLAYING:
           this._renderArena(ctx);
-          this.game.hud.render(ctx, this.session, this.activeLevel);
+          this.game.hud.render(ctx, this.session, this.activeLevel, this.game.input);
           break;
         case this.STATES.PAUSED:
           this._renderArena(ctx);
-          this.game.hud.render(ctx, this.session, this.activeLevel);
+          this.game.hud.render(ctx, this.session, this.activeLevel, this.game.input);
           this._renderPauseOverlay(ctx);
           break;
         case this.STATES.LEVEL_COMPLETE:
           this._renderArena(ctx);
-          this.game.hud.render(ctx, this.session, this.activeLevel);
+          this.game.hud.render(ctx, this.session, this.activeLevel, this.game.input);
           this._renderLevelCompleteOverlay(ctx);
           break;
         case this.STATES.GAME_OVER:
           this._renderArena(ctx);
-          this.game.hud.render(ctx, this.session, this.activeLevel);
+          this.game.hud.render(ctx, this.session, this.activeLevel, this.game.input);
           this._renderGameOverOverlay(ctx);
           break;
       }
+
+      if (this.statusBanner.timer > 0) {
+        this._renderStatusBanner(ctx);
+      }
+    }
+
+    _renderStatusBanner(ctx) {
+      const cx = Conduit.Config.VIEWPORT.WIDTH * 0.5;
+      const alpha = Math.min(1, this.statusBanner.timer * 1.5);
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      const box = { x: cx - 300, y: 652, width: 600, height: 36 };
+      this.theme.traceChamferRect(ctx, box.x, box.y, box.width, box.height, 8);
+      ctx.fillStyle = 'rgba(7, 12, 25, 0.94)';
+      ctx.fill();
+      ctx.strokeStyle = this.statusBanner.color;
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = this.statusBanner.color;
+      ctx.font = '700 12px "Segoe UI", system-ui, sans-serif';
+      ctx.fillText(this.statusBanner.text, cx, box.y + box.height * 0.5);
+      ctx.restore();
     }
 
     _renderGrid(ctx, bounds, accentColor) {
@@ -511,105 +754,154 @@
       }
     }
 
-    _renderButton(ctx, rect, label, isHighlighted, accentColor) {
-      const accent = accentColor || Conduit.Config.COLORS.ACCENT_CYAN;
-      ctx.save();
-      ctx.fillStyle = isHighlighted ? 'rgba(30, 41, 59, 0.96)' : 'rgba(15, 23, 42, 0.9)';
-      ctx.strokeStyle = isHighlighted ? accent : Conduit.Config.COLORS.PANEL_BORDER;
-      ctx.lineWidth = isHighlighted ? 2 : 1.5;
-      ctx.beginPath();
-      ctx.roundRect(rect.x, rect.y, rect.width, rect.height, 8);
-      ctx.fill();
-      ctx.stroke();
-
-      ctx.fillStyle = isHighlighted ? '#ffffff' : '#cbd5e1';
-      ctx.font = '600 15px "Segoe UI", system-ui, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(label, rect.x + rect.width * 0.5, rect.y + rect.height * 0.5);
-      ctx.restore();
-    }
-
     _renderMenu(ctx) {
-      const { WIDTH, HEIGHT } = Conduit.Config.VIEWPORT;
+      const { WIDTH } = Conduit.Config.VIEWPORT;
       const cx = WIDTH * 0.5;
-      this._renderGrid(ctx, { x: 0, y: 0, width: WIDTH, height: HEIGHT }, '#38bdf8');
+      this.theme.renderBackdrop(ctx, this.ambientPhase, { showCore: true });
 
-      // Decorative spectral wave bands across backdrop
+      // Animated 5-band spectral oscilloscope across central background
       ctx.save();
       Conduit.Config.SPECTRUM_BANDS.forEach((band, idx) => {
         ctx.strokeStyle = band.color;
         ctx.globalAlpha = 0.22;
-        ctx.lineWidth = 2;
+        ctx.lineWidth = 1.8;
         ctx.beginPath();
-        for (let x = 0; x <= WIDTH; x += 24) {
-          const y = 260 + idx * 14 + Math.sin(x * 0.008 + this.ambientPhase * 1.6 + idx * 0.6) * 18;
-          if (x === 0) ctx.moveTo(x, y);
+        for (let x = 160; x <= WIDTH - 160; x += 20) {
+          const y = 262 + idx * 9 + Math.sin(x * 0.011 + this.ambientPhase * 2.1 + idx * 0.7) * 14;
+          if (x === 160) ctx.moveTo(x, y);
           else ctx.lineTo(x, y);
         }
         ctx.stroke();
       });
       ctx.restore();
 
-      // Title block
+      // Top Substation Telemetry Strip
+      const unlocked = this.game.levelManager.getHighestUnlocked();
+      const completed = this.game.levelManager.getCompletedCount();
+      const totalScore = this.game.levelManager.getTotalBestScore();
+
+      ctx.save();
+      this.theme.drawChamferPanel(ctx, { x: cx - 340, y: 42, width: 680, height: 38 }, '#243a61', 8);
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = Conduit.Config.COLORS.ACCENT_CYAN;
+      ctx.font = '700 12px "Segoe UI", system-ui, sans-serif';
+      ctx.fillText(
+        `SUBSTATION GRID ONLINE  •  SECTORS UNLOCKED: ${unlocked}/5  •  CALIBRATED: ${completed}/5  •  TOTAL SCORE: ${totalScore}`,
+        cx,
+        61
+      );
+      ctx.restore();
+
+      // Main Title Block
       ctx.save();
       ctx.textAlign = 'center';
       ctx.fillStyle = Conduit.Config.COLORS.ACCENT_CYAN;
-      ctx.font = '600 13px "Segoe UI", system-ui, sans-serif';
-      ctx.fillText('OPTICAL SIGNAL CALIBRATION ENGINE • 5 PLAYABLE LEVELS', cx, 130);
+      ctx.font = '700 13px "Segoe UI", system-ui, sans-serif';
+      ctx.fillText('HIGH-VOLTAGE OPTICAL DIAGNOSTIC SUBSTATION', cx, 122);
 
+      ctx.shadowColor = 'rgba(56, 189, 248, 0.45)';
+      ctx.shadowBlur = 22;
       ctx.fillStyle = '#f8fafc';
-      ctx.font = '700 50px "Segoe UI", system-ui, sans-serif';
-      ctx.fillText(Conduit.Config.GAME_TITLE, cx, 185);
+      ctx.font = '800 52px "Segoe UI", system-ui, sans-serif';
+      ctx.fillText(Conduit.Config.GAME_TITLE, cx, 174);
+      ctx.shadowBlur = 0;
 
       ctx.fillStyle = Conduit.Config.COLORS.TEXT_SECONDARY;
-      ctx.font = '400 16px "Segoe UI", system-ui, sans-serif';
+      ctx.font = '400 15px "Segoe UI", system-ui, sans-serif';
       ctx.fillText(
-        'Navigate the spectroscope probe, avoid conduit baffles, and calibrate every spectral node.',
+        'Pilot the spectroscope probe across energized substation bays and synchronize every spectral node.',
         cx,
-        225
+        214
       );
       ctx.restore();
+
+      // Main Menu Console Container
+      this.theme.drawChamferPanel(
+        ctx,
+        { x: cx - 216, y: 286, width: 432, height: 316 },
+        'rgba(56, 189, 248, 0.45)',
+        16
+      );
 
       const buttons = this._getMenuButtons();
       buttons.forEach((btn, idx) => {
         const hovered = this.game.input.isMouseOver(btn);
-        this._renderButton(ctx, btn, btn.label, hovered || this.menuSelection === idx);
+        this.theme.drawPlasmaButton(
+          ctx,
+          btn,
+          btn.label,
+          btn.sublabel,
+          hovered || this.menuSelection === idx,
+          btn.accent,
+          this.ambientPhase,
+          btn.isDanger
+        );
       });
 
-      // Controls footer
+      // Controls & Phase Footer
       ctx.save();
       ctx.textAlign = 'center';
       ctx.fillStyle = Conduit.Config.COLORS.TEXT_SECONDARY;
-      ctx.font = '500 13px "Segoe UI", system-ui, sans-serif';
+      ctx.font = '500 12px "Segoe UI", system-ui, sans-serif';
       ctx.fillText(
-        'CONTROLS: WASD / Arrows to Move  •  Mouse Aim & Click-to-Move  •  1–5 Quick Launch Level  •  P / Esc Pause  •  R Restart',
+        'NAVIGATION: ↑/↓ or Mouse  •  Enter / Click Confirm  •  L Level Select  •  I Instructions  •  R Restart  •  1–5 Quick Sector',
         cx,
-        565
+        632
       );
       ctx.fillStyle = '#64748b';
-      ctx.font = '500 12px "Segoe UI", system-ui, sans-serif';
-      ctx.fillText(Conduit.Config.VERSION, cx, 600);
+      ctx.font = '600 11px "Segoe UI", system-ui, sans-serif';
+      ctx.fillText(Conduit.Config.VERSION, cx, 658);
       ctx.restore();
     }
 
     _renderLevelSelect(ctx) {
-      const { WIDTH, HEIGHT } = Conduit.Config.VIEWPORT;
+      const { WIDTH } = Conduit.Config.VIEWPORT;
       const cx = WIDTH * 0.5;
-      this._renderGrid(ctx, { x: 0, y: 0, width: WIDTH, height: HEIGHT }, '#38bdf8');
+      this.theme.renderBackdrop(ctx, this.ambientPhase, { showCore: false });
 
-      const backBtn = this._getBackButton();
-      this._renderButton(ctx, backBtn, '← MENU', this.game.input.isMouseOver(backBtn));
+      const nav = this._getLevelSelectNavButtons();
+      this.theme.drawPlasmaButton(
+        ctx,
+        nav.back,
+        '← MENU',
+        null,
+        this.game.input.isMouseOver(nav.back),
+        Conduit.Config.COLORS.ACCENT_CYAN,
+        this.ambientPhase,
+        false
+      );
+      this.theme.drawPlasmaButton(
+        ctx,
+        nav.instructions,
+        'INSTRUCTIONS',
+        null,
+        this.game.input.isMouseOver(nav.instructions),
+        Conduit.Config.COLORS.ACCENT_VIOLET,
+        this.ambientPhase,
+        false
+      );
+
+      const unlocked = this.game.levelManager.getHighestUnlocked();
+      const completed = this.game.levelManager.getCompletedCount();
 
       ctx.save();
       ctx.textAlign = 'center';
+      ctx.fillStyle = Conduit.Config.COLORS.ACCENT_CYAN;
+      ctx.font = '700 12px "Segoe UI", system-ui, sans-serif';
+      ctx.fillText(`SUBSTATION SECTOR GRID  •  UNLOCKED ${unlocked}/5  •  CALIBRATED ${completed}/5`, cx, 108);
+
       ctx.fillStyle = '#f8fafc';
-      ctx.font = '700 34px "Segoe UI", system-ui, sans-serif';
-      ctx.fillText('SELECT SPECTROSCOPE LEVEL', cx, 110);
+      ctx.font = '800 36px "Segoe UI", system-ui, sans-serif';
+      ctx.fillText('SELECT SUBSTATION SECTOR', cx, 146);
 
       ctx.fillStyle = Conduit.Config.COLORS.TEXT_SECONDARY;
-      ctx.font = '400 15px "Segoe UI", system-ui, sans-serif';
-      ctx.fillText('All five chambers are individually playable via click, Enter, or keys 1–5.', cx, 146);
+      ctx.font = '400 14px "Segoe UI", system-ui, sans-serif';
+      ctx.fillText(
+        'Calibrate each sector to unlock the next high-voltage bay. Navigate with ←/→, 1–5, or Mouse.',
+        cx,
+        178
+      );
       ctx.restore();
 
       const cards = this._getLevelCards();
@@ -617,60 +909,227 @@
         const def = this.game.levelManager.getLevelConfig(card.levelNumber);
         const band = Conduit.Config.SPECTRUM_BANDS[def.bandIndex];
         const stats = this.game.levelManager.getLevelStats(card.levelNumber);
+        const isUnlocked = this.game.levelManager.isLevelUnlocked(card.levelNumber);
         const active = this.game.input.isMouseOver(card) || this.levelSelectIndex === idx;
 
-        ctx.save();
-        ctx.fillStyle = active ? 'rgba(20, 31, 56, 0.96)' : 'rgba(13, 20, 38, 0.9)';
-        ctx.strokeStyle = active ? band.color : Conduit.Config.COLORS.PANEL_BORDER;
-        ctx.lineWidth = active ? 2.5 : 1.5;
-        ctx.beginPath();
-        ctx.roundRect(card.x, card.y, card.width, card.height, 10);
-        ctx.fill();
-        ctx.stroke();
+        let shakeX = 0;
+        if (this.lockedShakeTimer > 0 && this.lockedShakeIndex === idx) {
+          shakeX = Math.sin(this.lockedShakeTimer * 55) * 6;
+        }
 
-        // Top band bar
-        ctx.fillStyle = band.color;
-        ctx.fillRect(card.x + 16, card.y + 18, card.width - 32, 4);
+        const x = card.x + shakeX;
+        const y = card.y;
+
+        ctx.save();
+        this.theme.traceChamferRect(ctx, x, y, card.width, card.height, 12);
+        if (!isUnlocked) {
+          ctx.fillStyle = active ? 'rgba(18, 22, 34, 0.92)' : 'rgba(9, 13, 24, 0.9)';
+        } else {
+          ctx.fillStyle = active ? 'rgba(18, 30, 56, 0.96)' : 'rgba(10, 17, 32, 0.9)';
+        }
+        ctx.fill();
+
+        const borderColor = !isUnlocked
+          ? active ? Conduit.Config.COLORS.ACCENT_AMBER : '#1f293d'
+          : active ? band.color : '#26395c';
+
+        if (active && isUnlocked) {
+          ctx.shadowColor = band.color;
+          ctx.shadowBlur = 18;
+        }
+        ctx.lineWidth = active ? 2.4 : 1.4;
+        ctx.strokeStyle = borderColor;
+        ctx.stroke();
+        ctx.shadowBlur = 0;
+
+        // Top plasma bar
+        ctx.fillStyle = isUnlocked ? band.color : '#334155';
+        ctx.fillRect(x + 16, y + 18, card.width - 32, 4);
 
         ctx.textAlign = 'left';
-        ctx.fillStyle = band.color;
+        ctx.fillStyle = isUnlocked ? band.color : '#64748b';
         ctx.font = '700 12px "Segoe UI", system-ui, sans-serif';
-        ctx.fillText(`LEVEL 0${def.number}`, card.x + 18, card.y + 46);
+        ctx.fillText(`${def.sectorCode}  •  ${def.voltage}`, x + 16, y + 44);
 
-        ctx.fillStyle = '#f8fafc';
+        ctx.fillStyle = isUnlocked ? '#f8fafc' : '#64748b';
         ctx.font = '700 18px "Segoe UI", system-ui, sans-serif';
-        ctx.fillText(def.name, card.x + 18, card.y + 78);
+        ctx.fillText(def.name, x + 16, y + 74);
 
-        ctx.fillStyle = Conduit.Config.COLORS.TEXT_SECONDARY;
+        ctx.fillStyle = isUnlocked ? Conduit.Config.COLORS.TEXT_SECONDARY : '#475569';
         ctx.font = '400 12px "Segoe UI", system-ui, sans-serif';
-        ctx.fillText(band.name, card.x + 18, card.y + 104);
-        ctx.fillText(`Nodes: ${def.nodes.length}  •  Par: ${def.parTime}s`, card.x + 18, card.y + 128);
+        ctx.fillText(band.name, x + 16, y + 100);
+        ctx.fillText(`Nodes: ${def.nodes.length}  •  Par: ${def.parTime}s`, x + 16, y + 122);
 
-        ctx.fillStyle = stats && stats.completed ? Conduit.Config.COLORS.ACCENT_EMERALD : '#64748b';
-        ctx.font = '600 12px "Segoe UI", system-ui, sans-serif';
-        const statusText = stats && stats.completed
-          ? `CALIBRATED (${stats.bestScore} pts)`
-          : 'READY TO CALIBRATE';
-        ctx.fillText(statusText, card.x + 18, card.y + 190);
+        if (!isUnlocked) {
+          this.theme.drawPadlock(ctx, x + card.width * 0.5, y + 178, Conduit.Config.COLORS.ACCENT_AMBER);
+          ctx.textAlign = 'center';
+          ctx.fillStyle = Conduit.Config.COLORS.ACCENT_AMBER;
+          ctx.font = '700 11px "Segoe UI", system-ui, sans-serif';
+          ctx.fillText(`CLEAR SEC-0${def.number - 1} TO UNLOCK`, x + card.width * 0.5, y + 214);
+        } else if (stats && stats.completed) {
+          ctx.fillStyle = Conduit.Config.COLORS.ACCENT_EMERALD;
+          ctx.font = '700 12px "Segoe UI", system-ui, sans-serif';
+          ctx.fillText('STATUS: CALIBRATED', x + 16, y + 168);
+          ctx.fillStyle = '#cbd5e1';
+          ctx.font = '500 12px "Segoe UI", system-ui, sans-serif';
+          ctx.fillText(`Best Score: ${stats.bestScore}`, x + 16, y + 190);
+          ctx.fillText(
+            `Best Time: ${stats.bestTime !== null ? stats.bestTime.toFixed(1) + 's' : '--'}`,
+            x + 16,
+            y + 210
+          );
+        } else {
+          ctx.fillStyle = band.color;
+          ctx.font = '700 12px "Segoe UI", system-ui, sans-serif';
+          ctx.fillText('STATUS: READY', x + 16, y + 178);
+          ctx.fillStyle = '#94a3b8';
+          ctx.font = '400 12px "Segoe UI", system-ui, sans-serif';
+          ctx.fillText('Awaiting calibration', x + 16, y + 198);
+        }
 
-        // Play pill
-        ctx.fillStyle = active ? band.color : '#1e293b';
+        // Action pill at bottom of card
+        const pillY = y + card.height - 52;
+        ctx.fillStyle = !isUnlocked ? '#161e30' : active ? band.color : '#17233b';
         ctx.beginPath();
-        ctx.roundRect(card.x + 18, card.y + 210, card.width - 36, 34, 6);
+        ctx.roundRect(x + 16, pillY, card.width - 32, 34, 6);
         ctx.fill();
 
         ctx.textAlign = 'center';
-        ctx.fillStyle = active ? '#070b16' : '#e2e8f0';
-        ctx.font = '700 13px "Segoe UI", system-ui, sans-serif';
-        ctx.fillText(`PLAY LEVEL ${def.number}`, card.x + card.width * 0.5, card.y + 228);
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = !isUnlocked ? '#64748b' : active ? '#070b16' : '#e2e8f0';
+        ctx.font = '700 12px "Segoe UI", system-ui, sans-serif';
+        ctx.fillText(
+          isUnlocked ? `ENGAGE SECTOR 0${def.number}` : 'LOCKED',
+          x + card.width * 0.5,
+          pillY + 17
+        );
         ctx.restore();
       });
+
+      // Substation progression bar at bottom
+      ctx.save();
+      const barW = 540;
+      const barX = cx - barW * 0.5;
+      const barY = 550;
+      ctx.fillStyle = '#0f172a';
+      ctx.strokeStyle = '#243454';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.roundRect(barX, barY, barW, 14, 7);
+      ctx.fill();
+      ctx.stroke();
+
+      const progressPct = completed / Conduit.Config.TOTAL_LEVELS;
+      if (progressPct > 0) {
+        const pGrad = ctx.createLinearGradient(barX, 0, barX + barW, 0);
+        pGrad.addColorStop(0, '#38bdf8');
+        pGrad.addColorStop(0.5, '#34d399');
+        pGrad.addColorStop(1, '#a78bfa');
+        ctx.fillStyle = pGrad;
+        ctx.beginPath();
+        ctx.roundRect(barX + 2, barY + 2, Math.max(12, (barW - 4) * progressPct), 10, 5);
+        ctx.fill();
+      }
+
+      ctx.textAlign = 'center';
+      ctx.fillStyle = Conduit.Config.COLORS.TEXT_SECONDARY;
+      ctx.font = '500 12px "Segoe UI", system-ui, sans-serif';
+      ctx.fillText('Esc: Return to Main Menu  •  Enter / Click: Launch Selected Sector', cx, 592);
+      ctx.restore();
+    }
+
+    _renderInstructions(ctx) {
+      const { WIDTH } = Conduit.Config.VIEWPORT;
+      const cx = WIDTH * 0.5;
+      this.theme.renderBackdrop(ctx, this.ambientPhase, { showCore: false });
+
+      ctx.save();
+      ctx.textAlign = 'center';
+      ctx.fillStyle = Conduit.Config.COLORS.ACCENT_VIOLET;
+      ctx.font = '700 12px "Segoe UI", system-ui, sans-serif';
+      ctx.fillText('SUBSTATION OPERATIONS MANUAL', cx, 78);
+
+      ctx.fillStyle = '#f8fafc';
+      ctx.font = '800 34px "Segoe UI", system-ui, sans-serif';
+      ctx.fillText('INSTRUCTIONS & SAFETY PROTOCOL', cx, 114);
+      ctx.restore();
+
+      const panel = { x: cx - 440, y: 146, width: 880, height: 416 };
+      this.theme.drawChamferPanel(ctx, panel, Conduit.Config.COLORS.ACCENT_CYAN, 16);
+
+      const sections = [
+        {
+          title: '01 // PROBE NAVIGATION & CONTROLS',
+          color: Conduit.Config.COLORS.ACCENT_CYAN,
+          lines: [
+            '• Keyboard Movement: Use W A S D or Arrow Keys to pilot the spectroscope probe.',
+            '• Mouse Aim & Waypoint: Move cursor to orient the aperture; Left-Click in arena to auto-navigate.',
+            '• Quick Actions: Press P or Esc to pause, R to restart current sector, F3 to toggle Debug HUD.'
+          ]
+        },
+        {
+          title: '02 // SPECTRAL CALIBRATION OBJECTIVE',
+          color: Conduit.Config.COLORS.ACCENT_EMERALD,
+          lines: [
+            '• Collect every glowing Spectral Node in the chamber to synchronize the substation frequency.',
+            '• Avoid heavy steel conduit baffles — collisions deflect your probe and increment collision telemetry.',
+            '• Complete each sector within its Par Time for additional speed calibration bonus points.'
+          ]
+        },
+        {
+          title: '03 // SUBSTATION SECTORS & UNLOCKING',
+          color: Conduit.Config.COLORS.ACCENT_AMBER,
+          lines: [
+            '• Five escalating substation sectors span 138 kV (Cyan 488nm) through 765 kV (Violet 405nm).',
+            '• Sector 01 begins unlocked; calibrating any sector unlocks the next chamber in Level Selection.',
+            '• Use RESTART on the Main Menu to clear saved unlocks and reboot progression from Sector 01.'
+          ]
+        }
+      ];
+
+      ctx.save();
+      ctx.textAlign = 'left';
+      sections.forEach((sec, idx) => {
+        const sy = panel.y + 42 + idx * 126;
+        ctx.fillStyle = sec.color;
+        ctx.font = '700 14px "Segoe UI", system-ui, sans-serif';
+        ctx.fillText(sec.title, panel.x + 36, sy);
+
+        ctx.fillStyle = '#cbd5e1';
+        ctx.font = '400 14px "Segoe UI", system-ui, sans-serif';
+        sec.lines.forEach((line, lIdx) => {
+          ctx.fillText(line, panel.x + 42, sy + 28 + lIdx * 25);
+        });
+      });
+      ctx.restore();
+
+      const btns = this._getInstructionsButtons();
+      this.theme.drawPlasmaButton(
+        ctx,
+        btns.back,
+        '← BACK',
+        null,
+        this.game.input.isMouseOver(btns.back),
+        Conduit.Config.COLORS.ACCENT_CYAN,
+        this.ambientPhase,
+        false
+      );
+      this.theme.drawPlasmaButton(
+        ctx,
+        btns.launch,
+        `LAUNCH SECTOR 0${btns.launch.levelNumber}`,
+        null,
+        this.game.input.isMouseOver(btns.launch),
+        Conduit.Config.COLORS.ACCENT_EMERALD,
+        this.ambientPhase,
+        false
+      );
     }
 
     _renderModalBackdrop(ctx) {
       const { WIDTH, HEIGHT } = Conduit.Config.VIEWPORT;
       ctx.save();
-      ctx.fillStyle = 'rgba(4, 8, 18, 0.76)';
+      ctx.fillStyle = 'rgba(4, 8, 18, 0.8)';
       ctx.fillRect(0, 0, WIDTH, HEIGHT);
       ctx.restore();
     }
@@ -679,29 +1138,41 @@
       const cx = Conduit.Config.VIEWPORT.WIDTH * 0.5;
       this._renderModalBackdrop(ctx);
 
-      ctx.save();
-      ctx.fillStyle = Conduit.Config.COLORS.PANEL_BG;
-      ctx.strokeStyle = Conduit.Config.COLORS.PANEL_BORDER;
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.roundRect(cx - 190, 190, 380, 360, 12);
-      ctx.fill();
-      ctx.stroke();
+      this.theme.drawChamferPanel(
+        ctx,
+        { x: cx - 190, y: 170, width: 380, height: 404 },
+        this.activeLevel.band.color,
+        14
+      );
 
+      ctx.save();
       ctx.textAlign = 'center';
       ctx.fillStyle = '#f8fafc';
-      ctx.font = '700 28px "Segoe UI", system-ui, sans-serif';
-      ctx.fillText('SIMULATION PAUSED', cx, 240);
+      ctx.font = '800 28px "Segoe UI", system-ui, sans-serif';
+      ctx.fillText('SIMULATION PAUSED', cx, 214);
 
-      ctx.fillStyle = Conduit.Config.COLORS.TEXT_SECONDARY;
-      ctx.font = '400 13px "Segoe UI", system-ui, sans-serif';
-      ctx.fillText(`Level ${this.session.levelNumber}: ${this.activeLevel.config.name}`, cx, 268);
+      ctx.fillStyle = this.activeLevel.band.color;
+      ctx.font = '600 13px "Segoe UI", system-ui, sans-serif';
+      ctx.fillText(
+        `${this.activeLevel.config.sectorCode}: ${this.activeLevel.config.name}`,
+        cx,
+        242
+      );
       ctx.restore();
 
       const buttons = this._getPauseButtons();
       buttons.forEach((btn, idx) => {
         const active = this.game.input.isMouseOver(btn) || this.pauseSelection === idx;
-        this._renderButton(ctx, btn, btn.label, active, this.activeLevel.band.color);
+        this.theme.drawPlasmaButton(
+          ctx,
+          btn,
+          btn.label,
+          btn.sublabel,
+          active,
+          this.activeLevel.band.color,
+          this.ambientPhase,
+          false
+        );
       });
     }
 
@@ -710,34 +1181,57 @@
       const band = this.activeLevel.band;
       this._renderModalBackdrop(ctx);
 
-      ctx.save();
-      ctx.fillStyle = Conduit.Config.COLORS.PANEL_BG;
-      ctx.strokeStyle = band.color;
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.roundRect(cx - 230, 150, 460, 460, 12);
-      ctx.fill();
-      ctx.stroke();
+      this.theme.drawChamferPanel(
+        ctx,
+        { x: cx - 230, y: 128, width: 460, height: 516 },
+        band.color,
+        16
+      );
 
+      ctx.save();
       ctx.textAlign = 'center';
       ctx.fillStyle = band.color;
       ctx.font = '700 13px "Segoe UI", system-ui, sans-serif';
-      ctx.fillText(`LEVEL 0${this.session.levelNumber} CALIBRATED`, cx, 195);
+      ctx.fillText(`${this.activeLevel.config.sectorCode} CALIBRATED`, cx, 170);
 
       ctx.fillStyle = '#f8fafc';
-      ctx.font = '700 30px "Segoe UI", system-ui, sans-serif';
-      ctx.fillText(this.activeLevel.config.name, cx, 232);
+      ctx.font = '800 30px "Segoe UI", system-ui, sans-serif';
+      ctx.fillText(this.activeLevel.config.name, cx, 206);
+
+      if (this.session.unlockedNewSector) {
+        ctx.fillStyle = Conduit.Config.COLORS.ACCENT_EMERALD;
+        ctx.font = '700 13px "Segoe UI", system-ui, sans-serif';
+        ctx.fillText(
+          `NEW ACCESS GRANTED: SECTOR 0${this.session.levelNumber + 1} UNLOCKED!`,
+          cx,
+          240
+        );
+      } else if (this.session.levelNumber === this.game.levelManager.getLevelCount()) {
+        ctx.fillStyle = Conduit.Config.COLORS.ACCENT_AMBER;
+        ctx.font = '700 13px "Segoe UI", system-ui, sans-serif';
+        ctx.fillText('ALL FIVE SUBSTATION SECTORS CALIBRATED!', cx, 240);
+      }
 
       ctx.fillStyle = Conduit.Config.COLORS.TEXT_SECONDARY;
       ctx.font = '500 16px "Segoe UI", system-ui, sans-serif';
-      ctx.fillText(`Final Score: ${this.session.score}`, cx, 290);
-      ctx.fillText(`Elapsed Time: ${this.session.elapsedTime.toFixed(1)}s`, cx, 322);
-      ctx.fillText(`Baffle Collisions: ${this.session.collisions}`, cx, 354);
+      ctx.fillText(`Final Score: ${this.session.score}`, cx, 286);
+      ctx.fillText(`Elapsed Time: ${this.session.elapsedTime.toFixed(1)}s`, cx, 318);
+      ctx.fillText(`Baffle Collisions: ${this.session.collisions}`, cx, 350);
       ctx.restore();
 
       const buttons = this._getCompleteButtons();
-      buttons.forEach((btn) => {
-        this._renderButton(ctx, btn, btn.label, this.game.input.isMouseOver(btn), band.color);
+      buttons.forEach((btn, idx) => {
+        const active = this.game.input.isMouseOver(btn) || this.completeSelection === idx;
+        this.theme.drawPlasmaButton(
+          ctx,
+          btn,
+          btn.label,
+          btn.sublabel,
+          active,
+          band.color,
+          this.ambientPhase,
+          false
+        );
       });
     }
 
