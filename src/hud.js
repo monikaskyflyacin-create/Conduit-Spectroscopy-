@@ -76,9 +76,11 @@
 
       // Center Telemetry Metrics (Voltage, Bridge Stability, Alignment Accuracy, Objective Progress)
       const vSys = activeLevel ? activeLevel.voltageSystem : null;
+      const surgesOn = vSys ? vSys.surgesEnabled : true;
       const vState = vSys ? vSys.state : 'NORMAL';
-      const vColor =
-        vState === 'SURGE'
+      const vColor = !surgesOn
+        ? Conduit.Config.COLORS.ACCENT_EMERALD
+        : vState === 'SURGE'
           ? Conduit.Config.COLORS.ACCENT_ROSE
           : vState === 'WARNING'
             ? Conduit.Config.COLORS.ACCENT_AMBER
@@ -87,7 +89,13 @@
       const vRatio = vSys
         ? Math.min(1, vSys.currentVoltageKv / Math.max(1, vSys.peakVoltageKv))
         : 0.6;
-      const vLabel = vState === 'SURGE' ? 'VOLTAGE ⚡' : vState === 'WARNING' ? `SURGE ${vSys.countdown.toFixed(0)}s` : 'VOLTAGE';
+      const vLabel = !surgesOn
+        ? 'VOLTAGE (SAFE)'
+        : vState === 'SURGE'
+          ? 'VOLTAGE ⚡'
+          : vState === 'WARNING'
+            ? `SURGE ${vSys.countdown.toFixed(0)}s`
+            : 'VOLTAGE';
       this._renderGaugeMetric(ctx, 192, 86, vLabel, `${vKv} kV`, vRatio, vColor);
 
       const bridgePct = Math.round(session.bridgeStabilityPct || 0);

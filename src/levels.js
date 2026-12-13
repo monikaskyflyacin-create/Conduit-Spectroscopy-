@@ -11,99 +11,83 @@
       number: 1,
       sectorCode: 'SEC-01',
       name: 'Prism Initiation',
-      subtitle: 'Baseline Cyan 488nm conduit calibration chamber',
+      subtitle: 'Controlled tutorial: light alignment, absorption & polarity pairing',
+      isTutorial: true,
       bandIndex: 0,
       voltage: '138 kV',
-      parTime: 25,
+      parTime: 35,
       voltageConfig: {
         baseVoltageKv: 138,
-        surgeIntensity: 0.22,
-        surgeInterval: 12,
-        surgeDuration: 2.5,
-        warningLeadTime: 2.0,
-        integrityDrainPerSec: 4.5
+        surgesEnabled: false,
+        surgeIntensity: 0,
+        surgeInterval: 999,
+        surgeDuration: 0,
+        warningLeadTime: 0,
+        integrityDrainPerSec: 0
       },
       resourceLimits: {
         maxEnergy: 120,
         initialEnergy: 120,
-        blockMoveCost: 3,
-        spectroscopeTuneCost: 1,
-        passiveRegen: 3.5
+        blockMoveCost: 0,
+        spectroscopeTuneCost: 0,
+        passiveRegen: 4.0
       },
-      spawn: { x: 140, y: 392 },
+      spawn: { x: 120, y: 310 },
       barriers: [
-        { x: 340, y: 180, width: 32, height: 220 },
-        { x: 600, y: 360, width: 32, height: 240 },
-        { x: 930, y: 80, width: 26, height: 230 },
-        { x: 930, y: 474, width: 26, height: 230 }
+        { x: 910, y: 80, width: 28, height: 210 },
+        { x: 910, y: 494, width: 28, height: 210 }
       ],
       nodes: [
-        { x: 240, y: 200 },
-        { x: 480, y: 520 },
-        { x: 720, y: 220 },
-        { x: 1060, y: 392 }
+        { x: 220, y: 180 },
+        { x: 580, y: 180 },
+        { x: 1050, y: 392 }
       ],
       slots: [
-        { x: 200, y: 540, requiredPolarity: 'POSITIVE' },
-        { x: 690, y: 392, requiredPolarity: 'NEGATIVE' }
+        { x: 280, y: 550, requiredPolarity: 'POSITIVE' },
+        { x: 580, y: 550, requiredPolarity: 'NEGATIVE' }
       ],
       polarityBlocks: [
-        { x: 140, y: 260, polarity: 'POSITIVE' },
-        { x: 480, y: 392, polarity: 'NEGATIVE' },
-        { x: 240, y: 392, polarity: 'POSITIVE' }
+        { x: 160, y: 490, polarity: 'POSITIVE' },
+        { x: 430, y: 550, polarity: 'NEGATIVE' },
+        { x: 160, y: 590, polarity: 'POSITIVE' }
       ],
       bridges: [
         { slots: [0, 1], lockIndex: 0 }
       ],
       environment: {
         channels: [
-          { points: [{ x: 60, y: 392 }, { x: 1140, y: 392 }], width: 22, flowSpeed: 65 },
-          { points: [{ x: 240, y: 200 }, { x: 240, y: 392 }, { x: 480, y: 392 }, { x: 480, y: 520 }], width: 14, flowSpeed: 55 },
-          { points: [{ x: 720, y: 220 }, { x: 720, y: 392 }], width: 14, flowSpeed: 55 }
+          { points: [{ x: 60, y: 392 }, { x: 1140, y: 392 }], width: 20, flowSpeed: 55 },
+          { points: [{ x: 280, y: 550 }, { x: 580, y: 550 }], width: 14, flowSpeed: 50 }
         ],
         conduits: [
-          { x1: 36, y1: 106, x2: 1164, y2: 106, thickness: 8, speed: 0.38 },
-          { x1: 36, y1: 678, x2: 1164, y2: 678, thickness: 8, speed: 0.44 }
+          { x1: 36, y1: 106, x2: 1164, y2: 106, thickness: 8, speed: 0.32 },
+          { x1: 36, y1: 678, x2: 1164, y2: 678, thickness: 8, speed: 0.32 }
         ],
         spectroscopes: [
           {
-            x: 475,
-            y: 220,
+            x: 360,
+            y: 340,
             radius: 26,
-            angle: 0.36,
-            spread: 0.24,
+            angle: -0.22,
+            spread: 0.14,
             solid: true,
             label: 'SPEC-A1',
-            rail: { axis: 'x', minX: 410, maxX: 550 },
+            rail: { axis: 'y', minY: 220, maxY: 420 },
             bands: [
-              { bandIndex: 0, angleOffset: 0.08, lateralOffset: -8, target: { x: 780, y: 145 } },
-              { bandIndex: 1, angleOffset: 0, lateralOffset: 0, target: { x: 820, y: 220 } },
-              { bandIndex: 2, angleOffset: -0.08, lateralOffset: 8, target: { x: 780, y: 295 } }
-            ]
-          },
-          {
-            x: 745,
-            y: 520,
-            radius: 26,
-            angle: Math.PI - 0.3,
-            spread: 0.22,
-            solid: true,
-            label: 'SPEC-A2',
-            rail: { axis: 'y', minY: 450, maxY: 590 },
-            bands: [
-              { bandIndex: 0, angleOffset: -0.06, lateralOffset: -6, target: { x: 420, y: 455 } },
-              { bandIndex: 2, angleOffset: 0, lateralOffset: 0, target: { x: 390, y: 520 } },
-              { bandIndex: 4, angleOffset: 0.06, lateralOffset: 6, target: { x: 420, y: 585 } }
+              { bandIndex: 0, angleOffset: 0.04, lateralOffset: 0, target: { x: 680, y: 347 } },
+              { bandIndex: 1, angleOffset: 0, lateralOffset: 0, target: { x: 680, y: 392 } },
+              { bandIndex: 2, angleOffset: -0.04, lateralOffset: 0, target: { x: 680, y: 437 } }
             ]
           }
         ],
         locks: [
           {
-            x: 930,
-            y: 310,
-            width: 26,
-            height: 164,
-            element: 'CYAN',
+            x: 910,
+            y: 290,
+            width: 28,
+            height: 204,
+            element: 'ARGON',
+            elementSymbol: 'Ar',
             absorptionPattern: [0, 1, 2]
           }
         ]

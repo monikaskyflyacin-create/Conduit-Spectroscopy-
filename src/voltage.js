@@ -18,6 +18,7 @@
       const r = resourceCfg || {};
 
       this.baseVoltageKv = v.baseVoltageKv || 138;
+      this.surgesEnabled = v.surgesEnabled !== false;
       this.surgeIntensity = v.surgeIntensity !== undefined ? v.surgeIntensity : 0.25;
       this.surgeInterval = v.surgeInterval || 10;
       this.surgeDuration = v.surgeDuration || 2.8;
@@ -68,6 +69,16 @@
      */
     update(dt, stableBridgeRatio) {
       const prevState = this.state;
+
+      if (!this.surgesEnabled) {
+        this.state = 'NORMAL';
+        this.surgeIntensityActive = 0;
+        this.currentVoltageKv = this.baseVoltageKv;
+        this.countdown = 0;
+        this.addEnergy(this.passiveRegen * dt);
+        return { transition: null, integrityDrain: 0 };
+      }
+
       const mitigation = Math.max(0, Math.min(0.75, (stableBridgeRatio || 0) * 0.65));
 
       this.cycleTimer += dt;

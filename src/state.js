@@ -960,6 +960,9 @@
       if (voltageSystem) {
         voltageSystem.render(ctx, arenaBounds);
       }
+      if (this.activeLevel.config.isTutorial) {
+        this._renderTutorialGuide(ctx);
+      }
       this.interaction.renderOverlay(ctx, this.activeLevel);
 
       // Mouse aim crosshair inside arena
@@ -982,6 +985,50 @@
         ctx.stroke();
         ctx.restore();
       }
+    }
+
+    _renderTutorialGuide(ctx) {
+      const env = this.activeLevel.environment;
+      const lock = env && env.locks ? env.locks[0] : null;
+      const lightDone = Boolean(lock && (lock.unlocked || lock.allLinesMatched));
+      const bridgeDone = this.session.bridgesTotal > 0 && this.session.bridgesStable >= this.session.bridgesTotal;
+      const nodesDone = this.session.nodesTotal > 0 && this.session.nodesCollected >= this.session.nodesTotal;
+
+      const x = 310;
+      const y = 84;
+      const w = 580;
+      const h = 62;
+
+      ctx.save();
+      this.theme.traceChamferRect(ctx, x, y, w, h, 8);
+      ctx.fillStyle = 'rgba(7, 12, 26, 0.88)';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.45)';
+      ctx.lineWidth = 1.25;
+      ctx.stroke();
+
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = Conduit.Config.COLORS.ACCENT_CYAN;
+      ctx.font = '700 10px "Segoe UI", system-ui, sans-serif';
+      ctx.fillText('TUTORIAL PROTOCOL // VOLTAGE SURGES DISABLED', x + 14, y + 15);
+
+      const steps = [
+        { done: lightDone, text: '1. Align SPEC-A1 to Ar lines' },
+        { done: bridgeDone, text: '2. Pair (+) & (−) in slots' },
+        { done: nodesDone, text: '3. Collect 3 Nodes' }
+      ];
+
+      ctx.font = '600 11px "Segoe UI", system-ui, sans-serif';
+      let sx = x + 14;
+      for (const s of steps) {
+        ctx.fillStyle = s.done ? Conduit.Config.COLORS.ACCENT_EMERALD : '#cbd5e1';
+        const label = `${s.done ? '✓' : '○'} ${s.text}`;
+        ctx.fillText(label, sx, y + 40);
+        sx += ctx.measureText(label).width + 18;
+      }
+
+      ctx.restore();
     }
 
     _renderMenu(ctx) {
