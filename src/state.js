@@ -30,8 +30,11 @@
         slotsTotal: 0,
         bridgesStable: 0,
         bridgesTotal: 0,
+        bridgeStabilityPct: 0,
         bandsAligned: 0,
         bandsTotal: 0,
+        alignmentAccuracy: 0,
+        objectiveProgress: 0,
         integrity: Conduit.Config.PLAYER.MAX_INTEGRITY,
         unlockedNewSector: false
       };
@@ -114,8 +117,11 @@
       this.session.slotsTotal = (loaded.slots || []).length;
       this.session.bridgesStable = 0;
       this.session.bridgesTotal = (loaded.bridges || []).length;
+      this.session.bridgeStabilityPct = 0;
       this.session.bandsAligned = 0;
       this.session.bandsTotal = 0;
+      this.session.alignmentAccuracy = 0;
+      this.session.objectiveProgress = 0;
       this.session.integrity = loaded.player.integrity;
       this.session.unlockedNewSector = false;
 
@@ -457,19 +463,23 @@
         this.showBanner(text, color, dur)
       );
 
-      const { player, barriers, nodes, arenaBounds, environment, bridges } = this.activeLevel;
+      const { player, barriers, nodes, arenaBounds, environment, bridges, voltageSystem } =
+        this.activeLevel;
 
       // Update polarity bridges (require opposite polarities; block same-polarity links)
       if (bridges) {
         let stableCount = 0;
+        let stabilitySum = 0;
         for (const bridge of bridges) {
           const event = bridge.update(dt);
           if (bridge.stable) stableCount += 1;
+          stabilitySum += (bridge.stabilityLevel || 0) * 100;
 
           if (event === 'stable') {
             if (!bridge.scoredOnce) {
               bridge.scoredOnce = true;
               this.session.score += 250;
+              if (voltageSystem) voltageSystem.addEnergy(20);
             }
             this.interaction._spawnRipple(bridge.slotA.x, bridge.slotA.y, Conduit.Config.COLORS.ACCENT_EMERALD, 46);
             this.interaction._spawnRipple(bridge.slotB.x, bridge.slotB.y, Conduit.Config.COLORS.ACCENT_EMERALD, 46);
@@ -498,6 +508,34 @@
         }
         this.session.bridgesStable = stableCount;
         this.session.bridgesTotal = bridges.length;
+        this.session.bridgeStabilityPct =
+          bridges.length > 0 ? stabilitySum / bridges.length : 100;
+      }
+
+      // Update voltage surge cycle & resource drain
+      if (voltageSystem) {
+        const bridgeRatio =
+          this.session.bridgesTotal > 0
+            ? this.session.bridgesStable / this.session.bridgesTotal
+            : 0;
+        const surgeRes = voltageSystem.update(dt, bridgeRatio);
+        if (surgeRes.transition === 'WARNING') {
+          this.showBanner(
+            `⚡ VOLTAGE SURGE IMMINENT IN ${voltageSystem.warningLeadTime.toFixed(0)}s`,
+            Conduit.Config.COLORS.ACCENT_AMBER,
+            1.8
+          );
+        } else if (surgeRes.transition === 'SURGE') {
+          this.showBanner(
+            `⚡ HIGH-VOLTAGE SURGE ACTIVE (${voltageSystem.currentVoltageKv} kV)`,
+            Conduit.Config.COLORS.ACCENT_ROSE,
+            2.2
+          );
+        }
+        if (surgeRes.integrityDrain > 0) {
+          player.integrity = Math.max(0, player.integrity - surgeRes.integrityDrain);
+          player.triggerCollisionFlash();
+        }
       }
 
       player.update(dt, input, arenaBounds, {
@@ -547,6 +585,7 @@
           node.collect();
           this.session.nodesCollected += 1;
           this.session.score += 250;
+          if (voltageSystem) voltageSystem.addEnergy(18);
         }
       }
 
@@ -570,6 +609,25 @@
       }
 
       this.session.integrity = player.integrity;
+
+      // Compute overall objective progress across nodes, slots, bridges, and locks
+      const absSummary = environment ? environment.getAbsorptionSummary() : { unlockedLocks: 0, totalLocks: 0 };
+      const objDone =
+        this.session.nodesCollected +
+        this.session.slotsMatched +
+        this.session.bridgesStable +
+        absSummary.unlockedLocks;
+      const objTotal =
+        this.session.nodesTotal +
+        this.session.slotsTotal +
+        this.session.bridgesTotal +
+        absSummary.totalLocks;
+      this.session.objectiveProgress = objTotal > 0 ? (objDone / objTotal) * 100 : 100;
+
+      if (player.integrity <= 0) {
+        this.setState(this.STATES.GAME_OVER);
+        return;
+      }
 
       const allNodesDone =
         this.session.nodesTotal > 0 && this.session.nodesCollected >= this.session.nodesTotal;
@@ -843,8 +901,18 @@
 
     _renderArena(ctx) {
       if (!this.activeLevel) return;
-      const { arenaBounds, band, barriers, nodes, player, environment, slots, polarityBlocks, bridges } =
-        this.activeLevel;
+      const {
+        arenaBounds,
+        band,
+        barriers,
+        nodes,
+        player,
+        environment,
+        slots,
+        polarityBlocks,
+        bridges,
+        voltageSystem
+      } = this.activeLevel;
 
       if (environment) {
         environment.renderBase(ctx);
@@ -889,6 +957,9 @@
       }
 
       player.render(ctx);
+      if (voltageSystem) {
+        voltageSystem.render(ctx, arenaBounds);
+      }
       this.interaction.renderOverlay(ctx, this.activeLevel);
 
       // Mouse aim crosshair inside arena
@@ -1398,15 +1469,27 @@
       const cx = Conduit.Config.VIEWPORT.WIDTH * 0.5;
       this._renderModalBackdrop(ctx);
 
+      this.theme.drawChamferPanel(
+        ctx,
+        { x: cx - 220, y: 210, width: 440, height: 290 },
+        Conduit.Config.COLORS.ACCENT_ROSE,
+        16
+      );
+
       ctx.save();
       ctx.textAlign = 'center';
       ctx.fillStyle = Conduit.Config.COLORS.ACCENT_ROSE;
-      ctx.font = '700 34px "Segoe UI", system-ui, sans-serif';
-      ctx.fillText('SIGNAL LOST', cx, 320);
+      ctx.font = '800 32px "Segoe UI", system-ui, sans-serif';
+      ctx.fillText('SUBSTATION OVERLOAD', cx, 274);
 
       ctx.fillStyle = Conduit.Config.COLORS.TEXT_SECONDARY;
-      ctx.font = '400 16px "Segoe UI", system-ui, sans-serif';
-      ctx.fillText('Press Enter / R to Retry or Esc for Level Select', cx, 365);
+      ctx.font = '500 15px "Segoe UI", system-ui, sans-serif';
+      ctx.fillText('Capacitor & probe integrity depleted during voltage surge.', cx, 318);
+      ctx.fillText(`Objective Progress: ${Math.round(this.session.objectiveProgress)}%`, cx, 350);
+
+      ctx.fillStyle = '#f8fafc';
+      ctx.font = '600 14px "Segoe UI", system-ui, sans-serif';
+      ctx.fillText('Press Enter / R to Retry Sector  •  Esc for Level Select', cx, 420);
       ctx.restore();
     }
   }

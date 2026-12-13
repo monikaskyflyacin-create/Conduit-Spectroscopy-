@@ -74,62 +74,104 @@
       ctx.font = '600 15px "Segoe UI", system-ui, sans-serif';
       ctx.fillText(activeLevel ? activeLevel.config.name : '', 20, 44);
 
-      // Center Telemetry Metrics
-      const slotsDone = session.slotsTotal > 0 && session.slotsMatched >= session.slotsTotal;
-      const bridgesDone = session.bridgesTotal > 0 && session.bridgesStable >= session.bridgesTotal;
-      const bandsDone = session.bandsTotal > 0 && session.bandsAligned >= session.bandsTotal;
-      this._renderMetric(ctx, 204, 'NODES', `${session.nodesCollected}/${session.nodesTotal}`, bandColor);
-      this._renderMetric(
+      // Center Telemetry Metrics (Voltage, Bridge Stability, Alignment Accuracy, Objective Progress)
+      const vSys = activeLevel ? activeLevel.voltageSystem : null;
+      const vState = vSys ? vSys.state : 'NORMAL';
+      const vColor =
+        vState === 'SURGE'
+          ? Conduit.Config.COLORS.ACCENT_ROSE
+          : vState === 'WARNING'
+            ? Conduit.Config.COLORS.ACCENT_AMBER
+            : Conduit.Config.COLORS.ACCENT_CYAN;
+      const vKv = vSys ? vSys.currentVoltageKv : 138;
+      const vRatio = vSys
+        ? Math.min(1, vSys.currentVoltageKv / Math.max(1, vSys.peakVoltageKv))
+        : 0.6;
+      const vLabel = vState === 'SURGE' ? 'VOLTAGE ⚡' : vState === 'WARNING' ? `SURGE ${vSys.countdown.toFixed(0)}s` : 'VOLTAGE';
+      this._renderGaugeMetric(ctx, 192, 86, vLabel, `${vKv} kV`, vRatio, vColor);
+
+      const bridgePct = Math.round(session.bridgeStabilityPct || 0);
+      const bridgeColor =
+        session.bridgesTotal > 0 && session.bridgesStable >= session.bridgesTotal
+          ? Conduit.Config.COLORS.ACCENT_EMERALD
+          : Conduit.Config.COLORS.ACCENT_CYAN;
+      this._renderGaugeMetric(
         ctx,
-        268,
-        'SLOTS',
-        `${session.slotsMatched || 0}/${session.slotsTotal || 0}`,
-        slotsDone ? Conduit.Config.COLORS.ACCENT_EMERALD : '#cbd5e1'
+        290,
+        84,
+        'BRIDGE',
+        `${bridgePct}% (${session.bridgesStable || 0}/${session.bridgesTotal || 0})`,
+        bridgePct / 100,
+        bridgeColor
       );
-      this._renderMetric(
+
+      const alignPct = Math.round(session.alignmentAccuracy || 0);
+      const alignColor =
+        session.bandsTotal > 0 && session.bandsAligned >= session.bandsTotal
+          ? Conduit.Config.COLORS.ACCENT_EMERALD
+          : bandColor;
+      this._renderGaugeMetric(
         ctx,
-        334,
-        'BRIDGES',
-        `${session.bridgesStable || 0}/${session.bridgesTotal || 0}`,
-        bridgesDone ? Conduit.Config.COLORS.ACCENT_EMERALD : '#cbd5e1'
-      );
-      this._renderMetric(
-        ctx,
-        412,
+        386,
+        84,
         'ALIGN',
-        `${session.bandsAligned || 0}/${session.bandsTotal || 0}`,
-        bandsDone ? Conduit.Config.COLORS.ACCENT_EMERALD : Conduit.Config.COLORS.ACCENT_CYAN
+        `${alignPct}% (${session.bandsAligned || 0}/${session.bandsTotal || 0})`,
+        alignPct / 100,
+        alignColor
       );
-      this._renderMetric(ctx, 480, 'SCORE', `${session.score}`, '#f8fafc');
-      this._renderMetric(ctx, 558, 'TIME', `${session.elapsedTime.toFixed(1)}s`, '#f8fafc');
-      this._renderMetric(
+
+      const objPct = Math.round(session.objectiveProgress || 0);
+      this._renderGaugeMetric(
         ctx,
-        632,
-        'HITS',
-        `${session.collisions}`,
-        session.collisions > 0 ? Conduit.Config.COLORS.ACCENT_AMBER : '#94a3b8'
+        482,
+        88,
+        'OBJECTIVE',
+        `${objPct}% (${session.nodesCollected}/${session.nodesTotal})`,
+        objPct / 100,
+        objPct >= 100 ? Conduit.Config.COLORS.ACCENT_EMERALD : bandColor
+      );
+
+      // Capacitor Resource Bar
+      const capEnergy = vSys ? Math.round(vSys.energy) : 100;
+      const capMax = vSys ? vSys.maxEnergy : 100;
+      const capRatio = Math.max(0, Math.min(1, capEnergy / Math.max(1, capMax)));
+      this._renderGaugeMetric(
+        ctx,
+        582,
+        104,
+        'CAPACITOR',
+        `${capEnergy}/${capMax}`,
+        capRatio,
+        capRatio > 0.25 ? Conduit.Config.COLORS.ACCENT_AMBER : Conduit.Config.COLORS.ACCENT_ROSE
       );
 
       // Integrity Bar
+      const intPct = Math.max(0, Math.min(1, session.integrity / Conduit.Config.PLAYER.MAX_INTEGRITY));
+      this._renderGaugeMetric(
+        ctx,
+        698,
+        98,
+        'INTEGRITY',
+        `${Math.round(intPct * 100)}%`,
+        intPct,
+        intPct > 0.35 ? Conduit.Config.COLORS.ACCENT_EMERALD : Conduit.Config.COLORS.ACCENT_ROSE
+      );
+
+      // Score & Time stacked readout
+      ctx.textAlign = 'left';
       ctx.fillStyle = Conduit.Config.COLORS.TEXT_SECONDARY;
-      ctx.font = '600 11px "Segoe UI", system-ui, sans-serif';
-      ctx.fillText('INTEGRITY', 704, 20);
+      ctx.font = '600 10px "Segoe UI", system-ui, sans-serif';
+      ctx.fillText('SCORE', 810, 18);
+      ctx.fillStyle = '#f8fafc';
+      ctx.font = '700 13px "Segoe UI", system-ui, sans-serif';
+      ctx.fillText(`${session.score}`, 852, 18);
 
-      const barX = 704;
-      const barY = 33;
-      const barW = 128;
-      const barH = 12;
-      const pct = Math.max(0, Math.min(1, session.integrity / Conduit.Config.PLAYER.MAX_INTEGRITY));
-
-      ctx.fillStyle = '#1e293b';
-      ctx.beginPath();
-      ctx.roundRect(barX, barY, barW, barH, 4);
-      ctx.fill();
-
-      ctx.fillStyle = pct > 0.35 ? Conduit.Config.COLORS.ACCENT_EMERALD : Conduit.Config.COLORS.ACCENT_ROSE;
-      ctx.beginPath();
-      ctx.roundRect(barX, barY, barW * pct, barH, 4);
-      ctx.fill();
+      ctx.fillStyle = Conduit.Config.COLORS.TEXT_SECONDARY;
+      ctx.font = '600 10px "Segoe UI", system-ui, sans-serif';
+      ctx.fillText('TIME', 810, 44);
+      ctx.fillStyle = '#cbd5e1';
+      ctx.font = '700 13px "Segoe UI", system-ui, sans-serif';
+      ctx.fillText(`${session.elapsedTime.toFixed(1)}s`, 852, 44);
 
       // Right: Interactive HUD buttons
       for (const btn of this.buttons) {
@@ -164,6 +206,30 @@
       ctx.fillStyle = valueColor;
       ctx.font = '700 17px "Segoe UI", system-ui, sans-serif';
       ctx.fillText(value, x, 42);
+    }
+
+    _renderGaugeMetric(ctx, x, width, label, value, ratio, color) {
+      const clamped = Math.max(0, Math.min(1, ratio));
+      ctx.textAlign = 'left';
+      ctx.fillStyle = Conduit.Config.COLORS.TEXT_SECONDARY;
+      ctx.font = '600 10px "Segoe UI", system-ui, sans-serif';
+      ctx.fillText(label, x, 16);
+
+      ctx.fillStyle = color;
+      ctx.font = '700 13px "Segoe UI", system-ui, sans-serif';
+      ctx.fillText(value, x, 33);
+
+      ctx.fillStyle = '#1e293b';
+      ctx.beginPath();
+      ctx.roundRect(x, 45, width, 6, 3);
+      ctx.fill();
+
+      if (clamped > 0) {
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.roundRect(x, 45, Math.max(4, width * clamped), 6, 3);
+        ctx.fill();
+      }
     }
 
     _renderDebugPanel(ctx, activeLevel) {

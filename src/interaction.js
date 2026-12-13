@@ -96,6 +96,7 @@
 
       this._updateEffects(dt);
       this._updateHoverState(input, activeLevel);
+      this._activeVoltageSystem = activeLevel.voltageSystem || null;
 
       // 1. Active Mouse Dragging States
       if (this.draggingBlock) {
@@ -234,16 +235,21 @@
       // 5. Update spectroscope selection flags & check band receptor alignment
       let totalAligned = 0;
       let totalBandsWithTarget = 0;
+      let alignmentPctSum = 0;
       for (const spec of specs) {
         spec.selected = this.selectedSpectroscope === spec;
         for (const band of spec.bands) {
           if (!band.target) continue;
           totalBandsWithTarget += 1;
+          alignmentPctSum += band.alignmentPct || 0;
           if (band.aligned) {
             totalAligned += 1;
             if (!band.scoredOnce) {
               band.scoredOnce = true;
               session.score += 150;
+              if (activeLevel.voltageSystem) {
+                activeLevel.voltageSystem.addEnergy(10);
+              }
               this._spawnRipple(band.target.x, band.target.y, band.color, 36);
               this._spawnSparks(band.target.x, band.target.y, band.color, 10);
               onNotify(`${spec.label} BAND ${band.index + 1} ALIGNED (+150)`, band.color, 1.8);
@@ -253,6 +259,8 @@
       }
       session.bandsAligned = totalAligned;
       session.bandsTotal = totalBandsWithTarget;
+      session.alignmentAccuracy =
+        totalBandsWithTarget > 0 ? alignmentPctSum / totalBandsWithTarget : 100;
 
       this._updateCursorStyle(input, arenaBounds);
     }
@@ -575,7 +583,7 @@
 
       const candidate = this._findNearestOpenSlot(block.targetX, block.targetY, slots, 64);
       if (candidate) {
-        this._seatBlockInSlot(block, candidate, session, onNotify);
+        this._seatBlockInSlot(block, candidate, session, onNotify, this._activeVoltageSystem);
       } else {
         this._spawnRipple(block.x, block.y, block.polarityCfg.color, 28);
       }
@@ -742,7 +750,11 @@
       }
     }
 
-    _seatBlockInSlot(block, slot, session, onNotify) {
+    _seatBlockInSlot(block, slot, session, onNotify, voltageSystem) {
+      const vSys = voltageSystem || this._activeVoltageSystem;
+      if (vSys) {
+        vSys.consumeEnergy(vSys.blockMoveCost);
+      }
       this._detachFromSlot(block);
       slot.occupant = block;
       block.slottedIn = slot;

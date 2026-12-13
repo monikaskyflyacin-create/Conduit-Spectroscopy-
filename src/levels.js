@@ -15,6 +15,21 @@
       bandIndex: 0,
       voltage: '138 kV',
       parTime: 25,
+      voltageConfig: {
+        baseVoltageKv: 138,
+        surgeIntensity: 0.22,
+        surgeInterval: 12,
+        surgeDuration: 2.5,
+        warningLeadTime: 2.0,
+        integrityDrainPerSec: 4.5
+      },
+      resourceLimits: {
+        maxEnergy: 120,
+        initialEnergy: 120,
+        blockMoveCost: 3,
+        spectroscopeTuneCost: 1,
+        passiveRegen: 3.5
+      },
       spawn: { x: 140, y: 392 },
       barriers: [
         { x: 340, y: 180, width: 32, height: 220 },
@@ -102,6 +117,21 @@
       bandIndex: 1,
       voltage: '230 kV',
       parTime: 30,
+      voltageConfig: {
+        baseVoltageKv: 230,
+        surgeIntensity: 0.28,
+        surgeInterval: 10,
+        surgeDuration: 2.8,
+        warningLeadTime: 2.0,
+        integrityDrainPerSec: 5.5
+      },
+      resourceLimits: {
+        maxEnergy: 110,
+        initialEnergy: 110,
+        blockMoveCost: 4,
+        spectroscopeTuneCost: 1,
+        passiveRegen: 3.0
+      },
       spawn: { x: 120, y: 170 },
       barriers: [
         { x: 260, y: 100, width: 28, height: 320 },
@@ -191,6 +221,21 @@
       bandIndex: 2,
       voltage: '345 kV',
       parTime: 35,
+      voltageConfig: {
+        baseVoltageKv: 345,
+        surgeIntensity: 0.35,
+        surgeInterval: 8.5,
+        surgeDuration: 3.0,
+        warningLeadTime: 2.0,
+        integrityDrainPerSec: 6.5
+      },
+      resourceLimits: {
+        maxEnergy: 100,
+        initialEnergy: 100,
+        blockMoveCost: 5,
+        spectroscopeTuneCost: 1,
+        passiveRegen: 2.5
+      },
       spawn: { x: 600, y: 392 },
       barriers: [
         { x: 420, y: 240, width: 130, height: 24 },
@@ -291,6 +336,21 @@
       bandIndex: 3,
       voltage: '500 kV',
       parTime: 40,
+      voltageConfig: {
+        baseVoltageKv: 500,
+        surgeIntensity: 0.42,
+        surgeInterval: 7.5,
+        surgeDuration: 3.2,
+        warningLeadTime: 2.0,
+        integrityDrainPerSec: 7.5
+      },
+      resourceLimits: {
+        maxEnergy: 95,
+        initialEnergy: 95,
+        blockMoveCost: 6,
+        spectroscopeTuneCost: 1,
+        passiveRegen: 2.2
+      },
       spawn: { x: 110, y: 610 },
       barriers: [
         { x: 220, y: 200, width: 26, height: 504 },
@@ -413,6 +473,21 @@
       bandIndex: 4,
       voltage: '765 kV',
       parTime: 45,
+      voltageConfig: {
+        baseVoltageKv: 765,
+        surgeIntensity: 0.5,
+        surgeInterval: 6.5,
+        surgeDuration: 3.5,
+        warningLeadTime: 2.0,
+        integrityDrainPerSec: 8.5
+      },
+      resourceLimits: {
+        maxEnergy: 90,
+        initialEnergy: 90,
+        blockMoveCost: 6,
+        spectroscopeTuneCost: 1,
+        passiveRegen: 1.8
+      },
       spawn: { x: 120, y: 392 },
       barriers: [
         { x: 300, y: 160, width: 26, height: 180 },
@@ -759,6 +834,11 @@
             })
         );
 
+      const voltageSystem = new Conduit.VoltageSurgeSystem(
+        def.voltageConfig,
+        def.resourceLimits
+      );
+
       return {
         config: def,
         band,
@@ -769,7 +849,8 @@
         nodes,
         slots,
         polarityBlocks,
-        bridges
+        bridges,
+        voltageSystem
       };
     }
   }
