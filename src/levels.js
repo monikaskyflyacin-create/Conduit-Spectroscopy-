@@ -96,103 +96,120 @@
     {
       number: 2,
       sectorCode: 'SEC-02',
-      name: 'Refraction Split',
-      subtitle: 'Dual-baffle Emerald 532nm optical corridor',
+      name: 'Dual-Lane Challenge',
+      subtitle: 'Split upper & lower conduit lanes with separate elemental locks',
       bandIndex: 1,
       voltage: '230 kV',
-      parTime: 30,
+      parTime: 40,
       voltageConfig: {
         baseVoltageKv: 230,
-        surgeIntensity: 0.28,
-        surgeInterval: 10,
-        surgeDuration: 2.8,
-        warningLeadTime: 2.0,
-        integrityDrainPerSec: 5.5
+        surgesEnabled: true,
+        surgeIntensity: 0.24,
+        surgeInterval: 13,
+        surgeDuration: 2.6,
+        warningLeadTime: 2.5,
+        integrityDrainPerSec: 4.5
       },
       resourceLimits: {
-        maxEnergy: 110,
-        initialEnergy: 110,
-        blockMoveCost: 4,
+        maxEnergy: 120,
+        initialEnergy: 120,
+        blockMoveCost: 3,
         spectroscopeTuneCost: 1,
-        passiveRegen: 3.0
+        passiveRegen: 3.5
       },
-      spawn: { x: 120, y: 170 },
+      spawn: { x: 110, y: 392 },
       barriers: [
-        { x: 260, y: 100, width: 28, height: 320 },
-        { x: 260, y: 510, width: 28, height: 160 },
-        { x: 520, y: 240, width: 200, height: 28 },
-        { x: 520, y: 480, width: 200, height: 28 },
-        { x: 880, y: 80, width: 28, height: 230 },
-        { x: 880, y: 474, width: 28, height: 230 }
+        // Central lane divider separating Upper Lane (y: 80..374) & Lower Lane (y: 410..704)
+        { x: 260, y: 374, width: 924, height: 36 },
+        // Upper vault walls flanking Thallium lock
+        { x: 880, y: 80, width: 28, height: 74 },
+        { x: 880, y: 300, width: 28, height: 74 },
+        // Lower vault walls flanking Copper lock
+        { x: 880, y: 410, width: 28, height: 74 },
+        { x: 880, y: 630, width: 28, height: 74 }
       ],
       nodes: [
-        { x: 140, y: 590 },
-        { x: 410, y: 375 },
-        { x: 620, y: 160 },
-        { x: 620, y: 600 },
-        { x: 1050, y: 375 }
+        { x: 560, y: 315 },
+        { x: 1030, y: 227 },
+        { x: 560, y: 470 },
+        { x: 1030, y: 557 }
       ],
       slots: [
-        { x: 410, y: 200, requiredPolarity: 'POSITIVE' },
-        { x: 410, y: 560, requiredPolarity: 'NEGATIVE' }
+        { x: 340, y: 140, requiredPolarity: 'POSITIVE' },
+        { x: 740, y: 140, requiredPolarity: 'NEGATIVE' },
+        { x: 340, y: 644, requiredPolarity: 'POSITIVE' },
+        { x: 740, y: 644, requiredPolarity: 'NEGATIVE' }
       ],
       polarityBlocks: [
-        { x: 140, y: 480, polarity: 'POSITIVE' },
-        { x: 770, y: 375, polarity: 'NEGATIVE' },
-        { x: 490, y: 375, polarity: 'NEGATIVE' }
+        { x: 180, y: 227, polarity: 'POSITIVE' },
+        { x: 200, y: 315, polarity: 'NEGATIVE' },
+        { x: 180, y: 557, polarity: 'POSITIVE' },
+        { x: 200, y: 470, polarity: 'NEGATIVE' },
+        { x: 100, y: 520, polarity: 'POSITIVE' }
       ],
       bridges: [
-        { slots: [0, 1], lockIndex: 0 }
+        { slots: [0, 1], lockIndex: 0 },
+        { slots: [2, 3], lockIndex: 1 }
       ],
       environment: {
         channels: [
-          { points: [{ x: 140, y: 170 }, { x: 140, y: 465 }, { x: 410, y: 465 }, { x: 410, y: 375 }, { x: 1050, y: 375 }], width: 18, flowSpeed: 72 },
-          { points: [{ x: 620, y: 160 }, { x: 780, y: 160 }, { x: 780, y: 600 }, { x: 620, y: 600 }], width: 14, flowSpeed: 60 }
+          { points: [{ x: 110, y: 227 }, { x: 1140, y: 227 }], width: 18, flowSpeed: 68 },
+          { points: [{ x: 110, y: 557 }, { x: 1140, y: 557 }], width: 18, flowSpeed: 68 },
+          { points: [{ x: 110, y: 227 }, { x: 110, y: 557 }], width: 14, flowSpeed: 54 }
         ],
         conduits: [
-          { x1: 36, y1: 104, x2: 1164, y2: 104, thickness: 8, speed: 0.5 },
-          { x1: 36, y1: 680, x2: 1164, y2: 680, thickness: 8, speed: 0.42 },
-          { x1: 420, y1: 104, x2: 420, y2: 680, thickness: 6, speed: 0.35 }
+          { x1: 36, y1: 100, x2: 1164, y2: 100, thickness: 8, speed: 0.45 },
+          { x1: 260, y1: 392, x2: 1164, y2: 392, thickness: 8, speed: 0.5 },
+          { x1: 36, y1: 684, x2: 1164, y2: 684, thickness: 8, speed: 0.45 }
         ],
         spectroscopes: [
           {
-            x: 620,
-            y: 375,
-            radius: 28,
-            angle: 0.34,
-            spread: 0.26,
+            x: 420,
+            y: 200,
+            radius: 25,
+            angle: -0.22,
+            spread: 0.20,
             solid: true,
             label: 'SPEC-B1',
-            rail: { axis: 'x', minX: 495, maxX: 745 },
+            rail: { axis: 'y', minY: 140, maxY: 310 },
             bands: [
-              { bandIndex: 1, angleOffset: 0.06, lateralOffset: -8, target: { x: 830, y: 315 } },
-              { bandIndex: 0, angleOffset: 0, lateralOffset: 0, target: { x: 845, y: 375 } },
-              { bandIndex: 2, angleOffset: -0.06, lateralOffset: 8, target: { x: 830, y: 435 } }
+              { bandIndex: 1, angleOffset: 0.03, lateralOffset: 0, target: { x: 670, y: 202 } },
+              { bandIndex: 0, angleOffset: -0.03, lateralOffset: 0, target: { x: 670, y: 252 } }
             ]
           },
           {
-            x: 150,
-            y: 375,
-            radius: 24,
-            angle: -0.28,
-            spread: 0.24,
+            x: 420,
+            y: 584,
+            radius: 25,
+            angle: 0.24,
+            spread: 0.20,
             solid: true,
             label: 'SPEC-B2',
-            rail: { axis: 'y', minY: 260, maxY: 490 },
+            rail: { axis: 'y', minY: 470, maxY: 640 },
             bands: [
-              { bandIndex: 1, angleOffset: -0.05, lateralOffset: -6, target: { x: 225, y: 315 } },
-              { bandIndex: 3, angleOffset: 0.05, lateralOffset: 6, target: { x: 225, y: 435 } }
+              { bandIndex: 2, angleOffset: 0.03, lateralOffset: 0, target: { x: 670, y: 532 } },
+              { bandIndex: 1, angleOffset: -0.03, lateralOffset: 0, target: { x: 670, y: 582 } }
             ]
           }
         ],
         locks: [
           {
             x: 880,
-            y: 310,
+            y: 154,
             width: 28,
-            height: 164,
-            element: 'EMERALD',
-            absorptionPattern: [1, 0, 2]
+            height: 146,
+            element: 'THALLIUM',
+            elementSymbol: 'Tl',
+            absorptionPattern: [1, 0]
+          },
+          {
+            x: 880,
+            y: 484,
+            width: 28,
+            height: 146,
+            element: 'COPPER',
+            elementSymbol: 'Cu',
+            absorptionPattern: [2, 1]
           }
         ]
       }
