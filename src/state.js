@@ -585,6 +585,13 @@
             if (this.game.particles) {
               this.game.particles.emitBurst(bridge.slotA.x, bridge.slotA.y, Conduit.Config.COLORS.ACCENT_EMERALD, 16);
               this.game.particles.emitBurst(bridge.slotB.x, bridge.slotB.y, Conduit.Config.COLORS.ACCENT_EMERALD, 16);
+              this.game.particles.addPopup(
+                (bridge.slotA.x + bridge.slotB.x) * 0.5,
+                (bridge.slotA.y + bridge.slotB.y) * 0.5 - 18,
+                '+250 • BRIDGE STABLE',
+                Conduit.Config.COLORS.ACCENT_EMERALD,
+                1.35
+              );
             }
             this.showBanner(
               'OPPOSITE POLARITY BRIDGE STABILIZED (+/−) (+250)',
@@ -604,6 +611,13 @@
             if (this.game.particles) {
               this.game.particles.emitBurst(bridge.slotA.x, bridge.slotA.y, Conduit.Config.COLORS.ACCENT_ROSE, 10);
               this.game.particles.emitBurst(bridge.slotB.x, bridge.slotB.y, Conduit.Config.COLORS.ACCENT_ROSE, 10);
+              this.game.particles.addPopup(
+                (bridge.slotA.x + bridge.slotB.x) * 0.5,
+                (bridge.slotA.y + bridge.slotB.y) * 0.5 - 18,
+                bridge.samePolarity ? 'SAME POLARITY!' : 'MISMATCH!',
+                Conduit.Config.COLORS.ACCENT_ROSE,
+                1.2
+              );
             }
             this.showBanner(
               bridge.samePolarity
@@ -708,6 +722,7 @@
           if (this.game.audio) this.game.audio.playNodeCollect(this.session.nodesCollected - 1);
           if (this.game.particles) {
             this.game.particles.emitBurst(node.x, node.y, node.color, 18);
+            this.game.particles.addPopup(node.x, node.y - 16, '+250  +18 EN', node.color, 1.05);
           }
         }
       }
@@ -727,6 +742,13 @@
                 lock.y + lock.height * 0.5,
                 lock.color,
                 22
+              );
+              this.game.particles.addPopup(
+                lock.x + lock.width * 0.5,
+                lock.y - 10,
+                `+250 • ${lock.elementSymbol} OPEN`,
+                lock.color,
+                1.45
               );
             }
           }
