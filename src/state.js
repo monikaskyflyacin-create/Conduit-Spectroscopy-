@@ -447,6 +447,17 @@
 
       // HUD clickable buttons check first so clicks don't also trigger arena waypoints
       const hudAction = this.game.hud.handleInput(input);
+      if (hudAction === 'mute') {
+        if (this.game.audio) {
+          const muted = this.game.audio.toggleMute();
+          this.showBanner(
+            muted ? 'AUDIO MUTED [M]' : 'AUDIO ENABLED [M]',
+            muted ? Conduit.Config.COLORS.TEXT_SECONDARY : Conduit.Config.COLORS.ACCENT_EMERALD,
+            1.4
+          );
+        }
+        return;
+      }
       if (hudAction === 'pause') {
         this.setState(this.STATES.PAUSED);
         return;
@@ -911,6 +922,7 @@
       ctx.fillStyle = Conduit.Config.COLORS.BG_DEEP;
       ctx.fillRect(0, 0, WIDTH, HEIGHT);
 
+      const hudOpts = { muted: this.game.audio ? this.game.audio.isMuted() : false };
       switch (this.currentState) {
         case this.STATES.MENU:
           this._renderMenu(ctx);
@@ -923,21 +935,21 @@
           break;
         case this.STATES.PLAYING:
           this._renderArena(ctx);
-          this.game.hud.render(ctx, this.session, this.activeLevel, this.game.input);
+          this.game.hud.render(ctx, this.session, this.activeLevel, this.game.input, hudOpts);
           break;
         case this.STATES.PAUSED:
           this._renderArena(ctx);
-          this.game.hud.render(ctx, this.session, this.activeLevel, this.game.input);
+          this.game.hud.render(ctx, this.session, this.activeLevel, this.game.input, hudOpts);
           this._renderPauseOverlay(ctx);
           break;
         case this.STATES.LEVEL_COMPLETE:
           this._renderArena(ctx);
-          this.game.hud.render(ctx, this.session, this.activeLevel, this.game.input);
+          this.game.hud.render(ctx, this.session, this.activeLevel, this.game.input, hudOpts);
           this._renderLevelCompleteOverlay(ctx);
           break;
         case this.STATES.GAME_OVER:
           this._renderArena(ctx);
-          this.game.hud.render(ctx, this.session, this.activeLevel, this.game.input);
+          this.game.hud.render(ctx, this.session, this.activeLevel, this.game.input, hudOpts);
           this._renderGameOverOverlay(ctx);
           break;
       }

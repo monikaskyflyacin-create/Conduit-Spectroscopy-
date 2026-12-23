@@ -13,6 +13,7 @@
 
       const w = Conduit.Config.VIEWPORT.WIDTH;
       this.buttons = [
+        { id: 'mute', label: 'SFX', x: w - 332, y: 15, width: 40, height: 34 },
         { id: 'menu', label: 'LEVELS', x: w - 284, y: 15, width: 82, height: 34 },
         { id: 'restart', label: 'RESTART', x: w - 192, y: 15, width: 86, height: 34 },
         { id: 'pause', label: 'PAUSE', x: w - 96, y: 15, width: 80, height: 34 }
@@ -48,10 +49,12 @@
      * @param {Object} session
      * @param {Object} activeLevel
      * @param {Conduit.InputManager} [input]
+     * @param {{ muted?: boolean }} [options]
      */
-    render(ctx, session, activeLevel, input) {
+    render(ctx, session, activeLevel, input, options) {
       const { WIDTH, HUD_HEIGHT } = Conduit.Config.VIEWPORT;
       const bandColor = activeLevel ? activeLevel.band.color : Conduit.Config.COLORS.ACCENT_CYAN;
+      const isMuted = Boolean(options && options.muted);
 
       ctx.save();
 
@@ -145,8 +148,8 @@
       const capRatio = Math.max(0, Math.min(1, capEnergy / Math.max(1, capMax)));
       this._renderGaugeMetric(
         ctx,
-        582,
-        104,
+        580,
+        92,
         'CAPACITOR',
         `${capEnergy}/${capMax}`,
         capRatio,
@@ -157,45 +160,61 @@
       const intPct = Math.max(0, Math.min(1, session.integrity / Conduit.Config.PLAYER.MAX_INTEGRITY));
       this._renderGaugeMetric(
         ctx,
-        698,
-        98,
+        682,
+        88,
         'INTEGRITY',
         `${Math.round(intPct * 100)}%`,
         intPct,
         intPct > 0.35 ? Conduit.Config.COLORS.ACCENT_EMERALD : Conduit.Config.COLORS.ACCENT_ROSE
       );
 
-      // Score & Time stacked readout
+      // Score & Time stacked readout with par-time color coding
+      const parTime = activeLevel && activeLevel.config ? activeLevel.config.parTime || 40 : 40;
+      const timeColor =
+        session.elapsedTime <= parTime
+          ? Conduit.Config.COLORS.ACCENT_EMERALD
+          : session.elapsedTime <= parTime * 1.25
+            ? Conduit.Config.COLORS.ACCENT_AMBER
+            : Conduit.Config.COLORS.ACCENT_ROSE;
+
       ctx.textAlign = 'left';
       ctx.fillStyle = Conduit.Config.COLORS.TEXT_SECONDARY;
-      ctx.font = '600 10px "Segoe UI", system-ui, sans-serif';
-      ctx.fillText('SCORE', 810, 18);
+      ctx.font = '600 9px "Segoe UI", system-ui, sans-serif';
+      ctx.fillText('SCORE', 782, 18);
       ctx.fillStyle = '#f8fafc';
       ctx.font = '700 13px "Segoe UI", system-ui, sans-serif';
-      ctx.fillText(`${session.score}`, 852, 18);
+      ctx.fillText(`${session.score}`, 818, 18);
 
       ctx.fillStyle = Conduit.Config.COLORS.TEXT_SECONDARY;
-      ctx.font = '600 10px "Segoe UI", system-ui, sans-serif';
-      ctx.fillText('TIME', 810, 44);
-      ctx.fillStyle = '#cbd5e1';
+      ctx.font = '600 9px "Segoe UI", system-ui, sans-serif';
+      ctx.fillText('TIME', 782, 44);
+      ctx.fillStyle = timeColor;
       ctx.font = '700 13px "Segoe UI", system-ui, sans-serif';
-      ctx.fillText(`${session.elapsedTime.toFixed(1)}s`, 852, 44);
+      ctx.fillText(`${session.elapsedTime.toFixed(1)}s`, 818, 44);
 
       // Right: Interactive HUD buttons
       for (const btn of this.buttons) {
         const hovered = input ? input.isMouseOver(btn) : false;
-        ctx.fillStyle = hovered ? '#1e2e4d' : '#131d33';
-        ctx.strokeStyle = hovered ? bandColor : '#2d4166';
+        const isMuteBtn = btn.id === 'mute';
+        const btnLabel = isMuteBtn ? (isMuted ? '🔇' : '🔊') : btn.label;
+        ctx.fillStyle = hovered ? '#1e2e4d' : isMuteBtn && isMuted ? '#241520' : '#131d33';
+        ctx.strokeStyle = hovered
+          ? bandColor
+          : isMuteBtn && isMuted
+            ? Conduit.Config.COLORS.ACCENT_ROSE
+            : '#2d4166';
         ctx.lineWidth = hovered ? 1.6 : 1.25;
         ctx.beginPath();
         ctx.roundRect(btn.x, btn.y, btn.width, btn.height, 6);
         ctx.fill();
         ctx.stroke();
 
-        ctx.fillStyle = hovered ? '#ffffff' : '#e2e8f0';
-        ctx.font = '600 11px "Segoe UI", system-ui, sans-serif';
+        ctx.fillStyle = hovered ? '#ffffff' : isMuteBtn && isMuted ? '#fb7185' : '#e2e8f0';
+        ctx.font = isMuteBtn
+          ? '600 14px "Segoe UI Emoji", "Segoe UI", system-ui, sans-serif'
+          : '600 11px "Segoe UI", system-ui, sans-serif';
         ctx.textAlign = 'center';
-        ctx.fillText(btn.label, btn.x + btn.width * 0.5, btn.y + btn.height * 0.5 + 0.5);
+        ctx.fillText(btnLabel, btn.x + btn.width * 0.5, btn.y + btn.height * 0.5 + 0.5);
       }
 
       if (this.showDebug && activeLevel) {
