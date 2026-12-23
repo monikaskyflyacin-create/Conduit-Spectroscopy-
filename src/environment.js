@@ -661,6 +661,20 @@
         );
         ctx.globalAlpha = 1;
 
+        // Compact wavelength numeric badge for color-blind accessibility
+        const wlShort = line.wavelength ? line.wavelength.replace('nm', '') : '';
+        if (wlShort) {
+          const lx = isHorizontal ? 0 : -(this.width * 0.5 + 16);
+          const ly = isHorizontal ? this.height * 0.5 + 13 : 0;
+          ctx.fillStyle = line.matched ? Conduit.Config.COLORS.ACCENT_EMERALD : line.color;
+          ctx.globalAlpha = 0.9;
+          ctx.font = '700 8px "Segoe UI", system-ui, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(wlShort, lx, ly);
+          ctx.globalAlpha = 1;
+        }
+
         // Match checkmark or Mismatch warning tag
         if (line.matched) {
           ctx.fillStyle = Conduit.Config.COLORS.ACCENT_EMERALD;

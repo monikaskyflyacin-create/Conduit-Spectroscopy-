@@ -8,7 +8,7 @@
 
   Conduit.Config = Object.freeze({
     GAME_TITLE: 'CONDUIT SPECTROSCOPE',
-    VERSION: 'Phase 21 — HUD Audio Toggle & Par-Time Telemetry',
+    VERSION: 'Phase 22 — Spectral Wavelength Badges & Accessibility',
     TOTAL_LEVELS: 5,
     STORAGE_KEY: 'conduit_spectroscope_progress_v1',
 

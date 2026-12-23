@@ -311,12 +311,13 @@
         ctx.strokeStyle = band.color;
         ctx.stroke();
 
-        // Band index tag
+        // Band index & wavelength tag
+        const wlShort = band.wavelength ? band.wavelength.replace('nm', '') : '';
         ctx.globalAlpha = 0.9;
-        ctx.fillStyle = band.aligned ? '#34d399' : '#94a3b8';
+        ctx.fillStyle = band.aligned ? '#34d399' : '#cbd5e1';
         ctx.font = '700 9px "Segoe UI", system-ui, sans-serif';
         ctx.textAlign = 'center';
-        ctx.fillText(band.aligned ? 'LOCK' : `B${band.index + 1}`, 0, 26);
+        ctx.fillText(band.aligned ? `LOCK ${wlShort}` : `B${band.index + 1} ${wlShort}`, 0, 26);
 
         ctx.restore();
       }
