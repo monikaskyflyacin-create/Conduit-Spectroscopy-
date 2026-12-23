@@ -1,0 +1,24 @@
+# OS generated files
+.DS_Store
+Thumbs.db
+desktop.ini
+ehthumbs.db
+
+# Editors & IDEs
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Logs & temp artifacts
+*.log
+*.tmp
+tmp/
+temp/
+
+# Node / test artifacts
+node_modules/
+coverage/
+.env
+.env.*
