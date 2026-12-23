@@ -282,30 +282,30 @@
             x: 380,
             y: 392,
             radius: 25,
-            angle: Math.PI + 0.25,
-            spread: 0.25,
+            angle: -0.92,
+            spread: 0.22,
             solid: true,
             label: 'SPEC-C1',
             rail: { axis: 'y', minY: 310, maxY: 470 },
             bands: [
-              { bandIndex: 2, angleOffset: 0, lateralOffset: -6, target: { x: 315, y: 340 } },
-              { bandIndex: 0, angleOffset: 0.05, lateralOffset: 0, target: { x: 315, y: 392 } },
-              { bandIndex: 1, angleOffset: -0.05, lateralOffset: 6, target: { x: 315, y: 444 } }
+              { bandIndex: 2, angleOffset: 0, lateralOffset: -6, target: { x: 572, y: 274 } },
+              { bandIndex: 0, angleOffset: 0.04, lateralOffset: 0, target: { x: 628, y: 274 } },
+              { bandIndex: 1, angleOffset: -0.04, lateralOffset: 6 }
             ]
           },
           {
             x: 820,
             y: 392,
             radius: 25,
-            angle: -0.25,
-            spread: 0.25,
+            angle: 2.22,
+            spread: 0.22,
             solid: true,
             label: 'SPEC-C2',
             rail: { axis: 'y', minY: 310, maxY: 470 },
             bands: [
-              { bandIndex: 2, angleOffset: 0, lateralOffset: -6, target: { x: 885, y: 340 } },
-              { bandIndex: 3, angleOffset: -0.05, lateralOffset: 0, target: { x: 885, y: 392 } },
-              { bandIndex: 4, angleOffset: 0.05, lateralOffset: 6, target: { x: 885, y: 444 } }
+              { bandIndex: 2, angleOffset: 0, lateralOffset: -6, target: { x: 628, y: 510 } },
+              { bandIndex: 3, angleOffset: -0.04, lateralOffset: 0, target: { x: 572, y: 510 } },
+              { bandIndex: 4, angleOffset: 0.04, lateralOffset: 6 }
             ]
           }
         ],
@@ -315,7 +315,8 @@
             y: 240,
             width: 100,
             height: 24,
-            element: 'AMBER',
+            element: 'SODIUM',
+            elementSymbol: 'Na',
             absorptionPattern: [2, 0]
           },
           {
@@ -323,7 +324,8 @@
             y: 520,
             width: 100,
             height: 24,
-            element: 'AMBER',
+            element: 'NEON',
+            elementSymbol: 'Ne',
             absorptionPattern: [3, 2]
           }
         ]
