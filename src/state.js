@@ -36,7 +36,11 @@
         alignmentAccuracy: 0,
         objectiveProgress: 0,
         integrity: Conduit.Config.PLAYER.MAX_INTEGRITY,
-        unlockedNewSector: false
+        unlockedNewSector: false,
+        lastTimeBonus: 0,
+        lastGrade: '',
+        lastStars: 0,
+        lastGradeColor: Conduit.Config.COLORS.ACCENT_CYAN
       };
 
       // Menu / UI navigation cursor state
@@ -126,6 +130,10 @@
       this.session.objectiveProgress = 0;
       this.session.integrity = loaded.player.integrity;
       this.session.unlockedNewSector = false;
+      this.session.lastTimeBonus = 0;
+      this.session.lastGrade = '';
+      this.session.lastStars = 0;
+      this.session.lastGradeColor = loaded.band.color;
 
       this.setState(this.STATES.PLAYING);
       return true;
@@ -688,12 +696,19 @@
           0,
           Math.round((this.activeLevel.config.parTime - this.session.elapsedTime) * 20)
         );
+        this.session.lastTimeBonus = timeBonus;
         this.session.score += timeBonus;
-        this.game.levelManager.recordCompletion(
+        const mastery = this.game.levelManager.recordCompletion(
           this.session.levelNumber,
           this.session.score,
-          this.session.elapsedTime
+          this.session.elapsedTime,
+          this.session.collisions
         );
+        if (mastery) {
+          this.session.lastGrade = mastery.grade;
+          this.session.lastStars = mastery.stars;
+          this.session.lastGradeColor = mastery.color;
+        }
         this.session.unlockedNewSector = this.game.levelManager.getHighestUnlocked() > prevUnlocked;
         if (this.game.audio) this.game.audio.playLevelComplete();
         this.setState(this.STATES.LEVEL_COMPLETE);
@@ -1294,16 +1309,25 @@
           ctx.font = '700 11px "Segoe UI", system-ui, sans-serif';
           ctx.fillText(`CLEAR SEC-0${def.number - 1} TO UNLOCK`, x + card.width * 0.5, y + 214);
         } else if (stats && stats.completed) {
+          const stars = stats.bestStars || 1;
+          const starStr = `${'★'.repeat(stars)}${'☆'.repeat(Math.max(0, 3 - stars))}`;
           ctx.fillStyle = Conduit.Config.COLORS.ACCENT_EMERALD;
           ctx.font = '700 12px "Segoe UI", system-ui, sans-serif';
-          ctx.fillText('STATUS: CALIBRATED', x + 16, y + 168);
+          ctx.fillText(
+            `CALIBRATED${stats.bestGrade ? '  •  GRADE ' + stats.bestGrade : ''}`,
+            x + 16,
+            y + 158
+          );
+          ctx.fillStyle = Conduit.Config.COLORS.ACCENT_AMBER;
+          ctx.font = '700 14px "Segoe UI", system-ui, sans-serif';
+          ctx.fillText(starStr, x + 16, y + 178);
           ctx.fillStyle = '#cbd5e1';
           ctx.font = '500 12px "Segoe UI", system-ui, sans-serif';
-          ctx.fillText(`Best Score: ${stats.bestScore}`, x + 16, y + 190);
+          ctx.fillText(`Best Score: ${stats.bestScore}`, x + 16, y + 200);
           ctx.fillText(
             `Best Time: ${stats.bestTime !== null ? stats.bestTime.toFixed(1) + 's' : '--'}`,
             x + 16,
-            y + 210
+            y + 219
           );
         } else {
           ctx.fillStyle = band.color;
@@ -1539,11 +1563,29 @@
         ctx.fillText('ALL FIVE SUBSTATION SECTORS CALIBRATED!', cx, 240);
       }
 
+      const stars = this.session.lastStars || 0;
+      const starStr = `${'★'.repeat(stars)}${'☆'.repeat(Math.max(0, 3 - stars))}`;
+      ctx.fillStyle = this.session.lastGradeColor || band.color;
+      ctx.font = '800 20px "Segoe UI", system-ui, sans-serif';
+      ctx.fillText(
+        `${starStr}${this.session.lastGrade ? '  •  RANK ' + this.session.lastGrade : ''}`,
+        cx,
+        266
+      );
+
       ctx.fillStyle = Conduit.Config.COLORS.TEXT_SECONDARY;
-      ctx.font = '500 16px "Segoe UI", system-ui, sans-serif';
-      ctx.fillText(`Final Score: ${this.session.score}`, cx, 286);
-      ctx.fillText(`Elapsed Time: ${this.session.elapsedTime.toFixed(1)}s`, cx, 318);
-      ctx.fillText(`Baffle Collisions: ${this.session.collisions}`, cx, 350);
+      ctx.font = '500 15px "Segoe UI", system-ui, sans-serif';
+      ctx.fillText(
+        `Final Score: ${this.session.score}  (Time Bonus +${this.session.lastTimeBonus || 0})`,
+        cx,
+        298
+      );
+      ctx.fillText(
+        `Time: ${this.session.elapsedTime.toFixed(1)}s / Par ${this.activeLevel.config.parTime}s`,
+        cx,
+        326
+      );
+      ctx.fillText(`Baffle Collisions: ${this.session.collisions}`, cx, 354);
       ctx.restore();
 
       const buttons = this._getCompleteButtons();

@@ -640,7 +640,9 @@
         this.stats.set(def.number, {
           completed: false,
           bestScore: 0,
-          bestTime: null
+          bestTime: null,
+          bestStars: 0,
+          bestGrade: ''
         });
       }
     }
@@ -660,7 +662,9 @@
               this.stats.set(def.number, {
                 completed: Boolean(saved.completed),
                 bestScore: Number(saved.bestScore) || 0,
-                bestTime: typeof saved.bestTime === 'number' ? saved.bestTime : null
+                bestTime: typeof saved.bestTime === 'number' ? saved.bestTime : null,
+                bestStars: Math.max(0, Math.min(3, Number(saved.bestStars) || 0)),
+                bestGrade: typeof saved.bestGrade === 'string' ? saved.bestGrade : ''
               });
             }
           }
@@ -724,6 +728,47 @@
       return total;
     }
 
+    getTotalStars() {
+      let total = 0;
+      for (const entry of this.stats.values()) {
+        total += entry.bestStars || 0;
+      }
+      return total;
+    }
+
+    getTotalBestTime() {
+      let total = 0;
+      for (const entry of this.stats.values()) {
+        if (typeof entry.bestTime === 'number') total += entry.bestTime;
+      }
+      return total;
+    }
+
+    /**
+     * Evaluates a sector mastery grade (S/A/B/C) and star rating (1..3)
+     * from elapsed time relative to parTime and collision count.
+     * @param {number} levelNumber
+     * @param {number} elapsedTime
+     * @param {number} collisions
+     * @returns {{ grade: string, stars: number, color: string }}
+     */
+    evaluateMastery(levelNumber, elapsedTime, collisions) {
+      const def = this.getLevelConfig(levelNumber);
+      const par = def.parTime || 40;
+      const c = collisions || 0;
+
+      if (elapsedTime <= par * 0.9 && c <= 2) {
+        return { grade: 'S', stars: 3, color: Conduit.Config.COLORS.ACCENT_AMBER };
+      }
+      if (elapsedTime <= par * 1.25 && c <= 6) {
+        return { grade: 'A', stars: 3, color: Conduit.Config.COLORS.ACCENT_EMERALD };
+      }
+      if (elapsedTime <= par * 1.75) {
+        return { grade: 'B', stars: 2, color: Conduit.Config.COLORS.ACCENT_CYAN };
+      }
+      return { grade: 'C', stars: 1, color: Conduit.Config.COLORS.TEXT_SECONDARY };
+    }
+
     getLevelConfig(levelNumber) {
       return this.definitions.find((lvl) => lvl.number === levelNumber) || this.definitions[0];
     }
@@ -737,19 +782,29 @@
      * @param {number} levelNumber
      * @param {number} score
      * @param {number} elapsedTime
+     * @param {number} [collisions=0]
      */
-    recordCompletion(levelNumber, score, elapsedTime) {
+    recordCompletion(levelNumber, score, elapsedTime, collisions) {
       const entry = this.stats.get(levelNumber);
-      if (!entry) return;
+      if (!entry) return null;
+      const mastery = this.evaluateMastery(levelNumber, elapsedTime, collisions || 0);
       entry.completed = true;
       entry.bestScore = Math.max(entry.bestScore, score);
       if (entry.bestTime === null || elapsedTime < entry.bestTime) {
         entry.bestTime = elapsedTime;
       }
+      if (mastery.stars >= (entry.bestStars || 0)) {
+        const gradeOrder = { '': 0, C: 1, B: 2, A: 3, S: 4 };
+        if ((gradeOrder[mastery.grade] || 0) >= (gradeOrder[entry.bestGrade] || 0)) {
+          entry.bestGrade = mastery.grade;
+        }
+        entry.bestStars = mastery.stars;
+      }
       if (levelNumber >= this.highestUnlocked && levelNumber < this.definitions.length) {
         this.highestUnlocked = levelNumber + 1;
       }
       this._saveProgress();
+      return mastery;
     }
 
     /**
