@@ -444,15 +444,15 @@
             x: 898,
             y: 392,
             radius: 22,
-            angle: -Math.PI * 0.5 + 0.38,
+            angle: -Math.PI * 0.5 + 0.62,
             spread: 0.22,
             solid: false,
             label: 'SPEC-D3',
-            rail: { axis: 'y', minY: 295, maxY: 505 },
+            rail: { axis: 'y', minY: 250, maxY: 505 },
             bands: [
-              { bandIndex: 3, angleOffset: -0.04, lateralOffset: -6 },
-              { bandIndex: 2, angleOffset: 0, lateralOffset: 0 },
-              { bandIndex: 0, angleOffset: 0.04, lateralOffset: 6 }
+              { bandIndex: 3, angleOffset: -0.04, lateralOffset: -6, target: { x: 966, y: 106 } },
+              { bandIndex: 2, angleOffset: 0, lateralOffset: 0, target: { x: 966, y: 155 } },
+              { bandIndex: 0, angleOffset: 0.04, lateralOffset: 6, target: { x: 966, y: 204 } }
             ]
           }
         ],
@@ -462,7 +462,8 @@
             y: 80,
             width: 26,
             height: 150,
-            element: 'CRIMSON',
+            element: 'STRONTIUM',
+            elementSymbol: 'Sr',
             absorptionPattern: [3, 2, 0]
           }
         ]
