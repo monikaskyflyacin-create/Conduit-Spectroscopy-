@@ -48,6 +48,7 @@
       this.levelSelectIndex = 0;
       this.pauseSelection = 0;
       this.completeSelection = 0;
+      this.gameOverSelection = 0;
       this.ambientPhase = 0;
       this.instructionsReturnState = this.STATES.MENU;
 
@@ -74,6 +75,8 @@
         this.pauseSelection = 0;
       } else if (nextState === this.STATES.LEVEL_COMPLETE) {
         this.completeSelection = 0;
+      } else if (nextState === this.STATES.GAME_OVER) {
+        this.gameOverSelection = 0;
       } else if (nextState === this.STATES.LEVEL_SELECT) {
         this.levelSelectIndex = Math.max(0, this.game.levelManager.getHighestUnlocked() - 1);
       }
@@ -853,13 +856,50 @@
       else this.setState(this.STATES.MENU);
     }
 
+    _getGameOverButtons() {
+      const cx = Conduit.Config.VIEWPORT.WIDTH * 0.5;
+      return [
+        { id: 'retry', label: 'RETRY SECTOR', sublabel: 'REINITIALIZE CURRENT BAY', x: cx - 150, y: 374, width: 300, height: 48 },
+        { id: 'levels', label: 'LEVEL SELECTION', sublabel: 'CHOOSE SUBSTATION SECTOR', x: cx - 150, y: 432, width: 300, height: 48 },
+        { id: 'menu', label: 'MAIN MENU', sublabel: 'RETURN TO SUBSTATION HUB', x: cx - 150, y: 490, width: 300, height: 48 }
+      ];
+    }
+
+    _executeGameOverAction(actionId) {
+      if (actionId === 'retry') this.startLevel(this.session.levelNumber);
+      else if (actionId === 'levels') this.setState(this.STATES.LEVEL_SELECT);
+      else this.setState(this.STATES.MENU);
+    }
+
     _updateGameOver() {
       const input = this.game.input;
-      if (input.wasAnyKeyPressed(['Enter', 'Space', 'KeyR'])) {
-        this.startLevel(this.session.levelNumber);
-      } else if (input.wasKeyPressed('Escape')) {
-        this.setState(this.STATES.LEVEL_SELECT);
+      const buttons = this._getGameOverButtons();
+
+      if (input.wasAnyKeyPressed(['ArrowUp', 'KeyW'])) {
+        this.gameOverSelection = (this.gameOverSelection + buttons.length - 1) % buttons.length;
       }
+      if (input.wasAnyKeyPressed(['ArrowDown', 'KeyS'])) {
+        this.gameOverSelection = (this.gameOverSelection + 1) % buttons.length;
+      }
+
+      if (input.wasKeyPressed('KeyR')) {
+        this.startLevel(this.session.levelNumber);
+        return;
+      }
+      if (input.wasKeyPressed('Escape')) {
+        this.setState(this.STATES.LEVEL_SELECT);
+        return;
+      }
+      if (input.wasAnyKeyPressed(['Enter', 'Space'])) {
+        const chosen = buttons[this.gameOverSelection];
+        if (chosen) this._executeGameOverAction(chosen.id);
+        return;
+      }
+
+      buttons.forEach((btn, idx) => {
+        if (input.isMouseOver(btn)) this.gameOverSelection = idx;
+        if (input.wasRectClicked(btn)) this._executeGameOverAction(btn.id);
+      });
     }
 
     /**
@@ -1610,7 +1650,7 @@
 
       this.theme.drawChamferPanel(
         ctx,
-        { x: cx - 220, y: 210, width: 440, height: 290 },
+        { x: cx - 220, y: 162, width: 440, height: 406 },
         Conduit.Config.COLORS.ACCENT_ROSE,
         16
       );
@@ -1619,17 +1659,47 @@
       ctx.textAlign = 'center';
       ctx.fillStyle = Conduit.Config.COLORS.ACCENT_ROSE;
       ctx.font = '800 32px "Segoe UI", system-ui, sans-serif';
-      ctx.fillText('SUBSTATION OVERLOAD', cx, 274);
+      ctx.fillText('SUBSTATION OVERLOAD', cx, 218);
 
       ctx.fillStyle = Conduit.Config.COLORS.TEXT_SECONDARY;
-      ctx.font = '500 15px "Segoe UI", system-ui, sans-serif';
-      ctx.fillText('Capacitor & probe integrity depleted during voltage surge.', cx, 318);
-      ctx.fillText(`Objective Progress: ${Math.round(this.session.objectiveProgress)}%`, cx, 350);
+      ctx.font = '500 14px "Segoe UI", system-ui, sans-serif';
+      ctx.fillText('Capacitor & probe integrity depleted during voltage surge.', cx, 254);
 
-      ctx.fillStyle = '#f8fafc';
-      ctx.font = '600 14px "Segoe UI", system-ui, sans-serif';
-      ctx.fillText('Press Enter / R to Retry Sector  •  Esc for Level Select', cx, 420);
+      const peakKv =
+        this.activeLevel && this.activeLevel.voltageSystem
+          ? this.activeLevel.voltageSystem.peakVoltageKv
+          : 0;
+      ctx.fillStyle = '#cbd5e1';
+      ctx.font = '600 13px "Segoe UI", system-ui, sans-serif';
+      ctx.fillText(
+        `Progress: ${Math.round(this.session.objectiveProgress)}%  •  Nodes: ${this.session.nodesCollected}/${this.session.nodesTotal}`,
+        cx,
+        294
+      );
+      ctx.fillText(
+        `Elapsed: ${this.session.elapsedTime.toFixed(1)}s  •  Peak Surge: ${peakKv} kV`,
+        cx,
+        320
+      );
+      ctx.fillStyle = '#64748b';
+      ctx.font = '500 11px "Segoe UI", system-ui, sans-serif';
+      ctx.fillText('↑/↓ or Mouse to select  •  R Quick Retry  •  Esc Level Select', cx, 350);
       ctx.restore();
+
+      const buttons = this._getGameOverButtons();
+      buttons.forEach((btn, idx) => {
+        const active = this.game.input.isMouseOver(btn) || this.gameOverSelection === idx;
+        this.theme.drawPlasmaButton(
+          ctx,
+          btn,
+          btn.label,
+          btn.sublabel,
+          active,
+          Conduit.Config.COLORS.ACCENT_ROSE,
+          this.ambientPhase,
+          btn.id === 'retry'
+        );
+      });
     }
   }
 
