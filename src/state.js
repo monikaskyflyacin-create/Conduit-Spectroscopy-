@@ -60,6 +60,20 @@
       };
       this.lockedShakeTimer = 0;
       this.lockedShakeIndex = -1;
+      this.shakeIntensity = 0;
+      this.shakeTimer = 0;
+      this.reducedMotion = false;
+    }
+
+    /**
+     * Triggers a subtle decaying camera micro-shake on high-energy impacts.
+     * @param {number} intensity Pixels of maximum displacement
+     * @param {number} [duration=0.18]
+     */
+    triggerShake(intensity, duration) {
+      if (this.reducedMotion) return;
+      this.shakeIntensity = Math.max(this.shakeIntensity, intensity || 0);
+      this.shakeTimer = Math.max(this.shakeTimer, duration || 0.18);
     }
 
     /**
@@ -165,6 +179,10 @@
       }
       if (this.lockedShakeTimer > 0) {
         this.lockedShakeTimer = Math.max(0, this.lockedShakeTimer - dt);
+      }
+      if (this.shakeTimer > 0) {
+        this.shakeTimer = Math.max(0, this.shakeTimer - dt);
+        if (this.shakeTimer === 0) this.shakeIntensity = 0;
       }
 
       // Global debug HUD toggle (F3) & audio mute toggle (M)
@@ -519,6 +537,7 @@
             this.interaction._spawnRipple(bridge.slotA.x, bridge.slotA.y, Conduit.Config.COLORS.ACCENT_EMERALD, 46);
             this.interaction._spawnRipple(bridge.slotB.x, bridge.slotB.y, Conduit.Config.COLORS.ACCENT_EMERALD, 46);
             if (this.game.audio) this.game.audio.playBridgeStable();
+            this.triggerShake(4, 0.18);
             if (this.game.particles) {
               this.game.particles.emitBurst(bridge.slotA.x, bridge.slotA.y, Conduit.Config.COLORS.ACCENT_EMERALD, 16);
               this.game.particles.emitBurst(bridge.slotB.x, bridge.slotB.y, Conduit.Config.COLORS.ACCENT_EMERALD, 16);
@@ -573,6 +592,7 @@
           );
         } else if (surgeRes.transition === 'SURGE') {
           if (this.game.audio) this.game.audio.playSurgeStart();
+          this.triggerShake(6.5, 0.34);
           if (this.game.particles) {
             this.game.particles.emitBurst(player.x, player.y, Conduit.Config.COLORS.ACCENT_ROSE, 14);
           }
@@ -609,6 +629,7 @@
           player.triggerCollisionFlash();
           this.session.collisions += 1;
           if (this.game.audio) this.game.audio.playCollision();
+          this.triggerShake(3.2, 0.12);
         }
       }
 
@@ -666,6 +687,7 @@
             }
           }
           if (this.game.audio) this.game.audio.playLockUnlocked();
+          this.triggerShake(5.5, 0.28);
           const lock = newlyUnlocked[0];
           this.showBanner(
             `${lock.element} LOCK DISENGAGED — BRIDGE & ABSORPTION SYNCED (+250)`,
@@ -1015,6 +1037,14 @@
 
     _renderArena(ctx) {
       if (!this.activeLevel) return;
+      const shakeActive = !this.reducedMotion && this.shakeTimer > 0 && this.shakeIntensity > 0;
+      if (shakeActive) {
+        ctx.save();
+        const falloff = Math.min(1, this.shakeTimer * 4);
+        const sx = (Math.random() * 2 - 1) * this.shakeIntensity * falloff;
+        const sy = (Math.random() * 2 - 1) * this.shakeIntensity * falloff;
+        ctx.translate(sx, sy);
+      }
       const {
         arenaBounds,
         band,
@@ -1100,6 +1130,9 @@
         ctx.moveTo(mouse.x, mouse.y + 6);
         ctx.lineTo(mouse.x, mouse.y + 15);
         ctx.stroke();
+        ctx.restore();
+      }
+      if (shakeActive) {
         ctx.restore();
       }
     }
