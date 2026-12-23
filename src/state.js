@@ -62,6 +62,7 @@
       this.lockedShakeIndex = -1;
       this.shakeIntensity = 0;
       this.shakeTimer = 0;
+      this.stateFadeAlpha = 0;
       this.reducedMotion = this._loadReducedMotionPref();
     }
 
@@ -117,6 +118,9 @@
      * @param {string} nextState
      */
     setState(nextState) {
+      if (this.currentState !== nextState && !this.reducedMotion) {
+        this.stateFadeAlpha = 0.65;
+      }
       this.currentState = nextState;
       if (nextState !== this.STATES.PLAYING && this.interaction) {
         this.interaction._setCursor('default');
@@ -219,6 +223,9 @@
       if (this.shakeTimer > 0) {
         this.shakeTimer = Math.max(0, this.shakeTimer - dt);
         if (this.shakeTimer === 0) this.shakeIntensity = 0;
+      }
+      if (this.stateFadeAlpha > 0) {
+        this.stateFadeAlpha = Math.max(0, this.stateFadeAlpha - dt * 2.4);
       }
 
       // Global debug HUD toggle (F3), reduced motion toggle (F4), & audio mute toggle (M)
@@ -813,6 +820,9 @@
         }
         this.session.unlockedNewSector = this.game.levelManager.getHighestUnlocked() > prevUnlocked;
         if (this.game.audio) this.game.audio.playLevelComplete();
+        if (this.game.particles && !this.reducedMotion) {
+          this.game.particles.emitCelebration(arenaBounds);
+        }
         this.setState(this.STATES.LEVEL_COMPLETE);
       }
     }
@@ -1044,6 +1054,13 @@
 
       if (this.statusBanner.timer > 0) {
         this._renderStatusBanner(ctx);
+      }
+
+      if (this.stateFadeAlpha > 0.01 && !this.reducedMotion) {
+        ctx.save();
+        ctx.fillStyle = `rgba(5, 8, 17, ${this.stateFadeAlpha.toFixed(3)})`;
+        ctx.fillRect(0, 0, WIDTH, HEIGHT);
+        ctx.restore();
       }
     }
 

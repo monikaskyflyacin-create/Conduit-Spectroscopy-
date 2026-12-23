@@ -8,7 +8,7 @@
 
   Conduit.Config = Object.freeze({
     GAME_TITLE: 'CONDUIT SPECTROSCOPE',
-    VERSION: 'Phase 26 — Polarity Slot Snap Preview Rings',
+    VERSION: 'Phase 27 — Celebration Bursts & Smooth Transitions',
     TOTAL_LEVELS: 5,
     STORAGE_KEY: 'conduit_spectroscope_progress_v1',
     PREFS_STORAGE_KEY: 'conduit_spectroscope_prefs_v1',
