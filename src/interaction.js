@@ -887,8 +887,43 @@
      * and hover tooltips.
      */
     renderOverlay(ctx, activeLevel) {
-      // Snap preview tether while dragging or keyboard-moving a block near an open slot
+      // Snap preview tether & compatibility rings while dragging or keyboard-moving a block
       const activeBlock = this.draggingBlock || this.grabbedBlock;
+      if (activeBlock && activeLevel.slots) {
+        const pulse = 0.5 + 0.5 * Math.sin(performance.now() * 0.008);
+        for (const slot of activeLevel.slots) {
+          if (slot.occupant && slot.occupant !== activeBlock) continue;
+          const compatible = activeBlock.polarity === slot.requiredPolarity;
+          const isTarget = slot === this.snapCandidateSlot;
+          ctx.save();
+          ctx.strokeStyle = compatible
+            ? Conduit.Config.COLORS.ACCENT_EMERALD
+            : Conduit.Config.COLORS.ACCENT_ROSE;
+          ctx.lineWidth = isTarget ? 2.6 : 1.5;
+          ctx.globalAlpha = isTarget ? 0.92 : compatible ? 0.48 + pulse * 0.25 : 0.35;
+          ctx.setLineDash(compatible ? [6, 4] : [3, 4]);
+          ctx.beginPath();
+          ctx.arc(slot.x, slot.y, isTarget ? 34 + pulse * 4 : 30, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.setLineDash([]);
+
+          if (!compatible && isTarget) {
+            ctx.fillStyle = Conduit.Config.COLORS.ACCENT_ROSE;
+            ctx.font = '800 11px "Segoe UI", system-ui, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('✕ MISMATCH', slot.x, slot.y - 42);
+          } else if (compatible && isTarget) {
+            ctx.fillStyle = Conduit.Config.COLORS.ACCENT_EMERALD;
+            ctx.font = '800 11px "Segoe UI", system-ui, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('✓ SNAP', slot.x, slot.y - 42);
+          }
+          ctx.restore();
+        }
+      }
+
       if (activeBlock && this.snapCandidateSlot) {
         ctx.save();
         ctx.strokeStyle =
