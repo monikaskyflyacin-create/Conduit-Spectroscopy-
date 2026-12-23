@@ -23,6 +23,8 @@
       this.input = new Conduit.InputManager(this.canvas, this.logicalWidth, this.logicalHeight);
       this.levelManager = new Conduit.LevelManager();
       this.hud = new Conduit.HUDTracker();
+      this.audio = Conduit.SoundEngine ? new Conduit.SoundEngine() : null;
+      this.particles = Conduit.ParticleSystem ? new Conduit.ParticleSystem() : null;
       this.stateManager = new Conduit.GameStateManager(this);
 
       this._rafId = null;

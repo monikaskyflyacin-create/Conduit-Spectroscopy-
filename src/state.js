@@ -95,6 +95,7 @@
       if (!this.game.levelManager.isLevelUnlocked(levelNumber)) {
         this.lockedShakeIndex = levelNumber - 1;
         this.lockedShakeTimer = 0.45;
+        if (this.game.audio) this.game.audio.playDenied();
         this.showBanner(
           `ACCESS DENIED: CALIBRATE SECTOR 0${levelNumber - 1} TO UNLOCK SECTOR 0${levelNumber}`,
           Conduit.Config.COLORS.ACCENT_AMBER,
@@ -106,6 +107,7 @@
       const loaded = this.game.levelManager.loadLevel(levelNumber);
       this.activeLevel = loaded;
       this.interaction.reset();
+      if (this.game.particles) this.game.particles.clear();
 
       this.session.levelNumber = loaded.config.number;
       this.session.score = 0;
@@ -154,9 +156,20 @@
         this.lockedShakeTimer = Math.max(0, this.lockedShakeTimer - dt);
       }
 
-      // Global debug HUD toggle (F3)
+      // Global debug HUD toggle (F3) & audio mute toggle (M)
       if (this.game.input.wasKeyPressed('F3')) {
         this.game.hud.toggleDebug();
+      }
+      if (this.game.input.wasKeyPressed('KeyM') && this.game.audio) {
+        const muted = this.game.audio.toggleMute();
+        this.showBanner(
+          muted ? 'AUDIO MUTED [M]' : 'AUDIO ENABLED [M]',
+          muted ? Conduit.Config.COLORS.TEXT_SECONDARY : Conduit.Config.COLORS.ACCENT_EMERALD,
+          1.4
+        );
+      }
+      if (this.game.particles) {
+        this.game.particles.update(dt);
       }
 
       switch (this.currentState) {
@@ -483,6 +496,11 @@
             }
             this.interaction._spawnRipple(bridge.slotA.x, bridge.slotA.y, Conduit.Config.COLORS.ACCENT_EMERALD, 46);
             this.interaction._spawnRipple(bridge.slotB.x, bridge.slotB.y, Conduit.Config.COLORS.ACCENT_EMERALD, 46);
+            if (this.game.audio) this.game.audio.playBridgeStable();
+            if (this.game.particles) {
+              this.game.particles.emitBurst(bridge.slotA.x, bridge.slotA.y, Conduit.Config.COLORS.ACCENT_EMERALD, 16);
+              this.game.particles.emitBurst(bridge.slotB.x, bridge.slotB.y, Conduit.Config.COLORS.ACCENT_EMERALD, 16);
+            }
             this.showBanner(
               'OPPOSITE POLARITY BRIDGE STABILIZED (+/−) (+250)',
               Conduit.Config.COLORS.ACCENT_EMERALD,
@@ -497,6 +515,11 @@
           } else if (event === 'mismatch') {
             this.interaction._spawnRipple(bridge.slotA.x, bridge.slotA.y, Conduit.Config.COLORS.ACCENT_ROSE, 42);
             this.interaction._spawnRipple(bridge.slotB.x, bridge.slotB.y, Conduit.Config.COLORS.ACCENT_ROSE, 42);
+            if (this.game.audio) this.game.audio.playBridgeMismatch();
+            if (this.game.particles) {
+              this.game.particles.emitBurst(bridge.slotA.x, bridge.slotA.y, Conduit.Config.COLORS.ACCENT_ROSE, 10);
+              this.game.particles.emitBurst(bridge.slotB.x, bridge.slotB.y, Conduit.Config.COLORS.ACCENT_ROSE, 10);
+            }
             this.showBanner(
               bridge.samePolarity
                 ? 'SAME-POLARITY CONFLICT — PAIR OPPOSITE (+ / −) BLOCKS TO BRIDGE'
@@ -520,12 +543,17 @@
             : 0;
         const surgeRes = voltageSystem.update(dt, bridgeRatio);
         if (surgeRes.transition === 'WARNING') {
+          if (this.game.audio) this.game.audio.playSurgeWarning();
           this.showBanner(
             `⚡ VOLTAGE SURGE IMMINENT IN ${voltageSystem.warningLeadTime.toFixed(0)}s`,
             Conduit.Config.COLORS.ACCENT_AMBER,
             1.8
           );
         } else if (surgeRes.transition === 'SURGE') {
+          if (this.game.audio) this.game.audio.playSurgeStart();
+          if (this.game.particles) {
+            this.game.particles.emitBurst(player.x, player.y, Conduit.Config.COLORS.ACCENT_ROSE, 14);
+          }
           this.showBanner(
             `⚡ HIGH-VOLTAGE SURGE ACTIVE (${voltageSystem.currentVoltageKv} kV)`,
             Conduit.Config.COLORS.ACCENT_ROSE,
@@ -542,6 +570,9 @@
         lockKeyboardMove: this.interaction.isBlockGrabbedByKeyboard(),
         lockArrows: this.interaction.isSpectroscopeTuning()
       });
+      if (this.game.particles) {
+        this.game.particles.emitProbeTrail(dt, player, this.activeLevel.band.color);
+      }
 
       // Arena boundary sprite collision
       if (Conduit.Collision.clampCircleToBounds(player, arenaBounds)) {
@@ -555,6 +586,7 @@
           barrier.triggerCollisionFlash();
           player.triggerCollisionFlash();
           this.session.collisions += 1;
+          if (this.game.audio) this.game.audio.playCollision();
         }
       }
 
@@ -586,6 +618,10 @@
           this.session.nodesCollected += 1;
           this.session.score += 250;
           if (voltageSystem) voltageSystem.addEnergy(18);
+          if (this.game.audio) this.game.audio.playNodeCollect(this.session.nodesCollected - 1);
+          if (this.game.particles) {
+            this.game.particles.emitBurst(node.x, node.y, node.color, 18);
+          }
         }
       }
 
@@ -598,7 +634,16 @@
               lock.scoredOnce = true;
               this.session.score += 250;
             }
+            if (this.game.particles) {
+              this.game.particles.emitBurst(
+                lock.x + lock.width * 0.5,
+                lock.y + lock.height * 0.5,
+                lock.color,
+                22
+              );
+            }
           }
+          if (this.game.audio) this.game.audio.playLockUnlocked();
           const lock = newlyUnlocked[0];
           this.showBanner(
             `${lock.element} LOCK DISENGAGED — BRIDGE & ABSORPTION SYNCED (+250)`,
@@ -625,6 +670,7 @@
       this.session.objectiveProgress = objTotal > 0 ? (objDone / objTotal) * 100 : 100;
 
       if (player.integrity <= 0) {
+        if (this.game.audio) this.game.audio.playGameOver();
         this.setState(this.STATES.GAME_OVER);
         return;
       }
@@ -649,6 +695,7 @@
           this.session.elapsedTime
         );
         this.session.unlockedNewSector = this.game.levelManager.getHighestUnlocked() > prevUnlocked;
+        if (this.game.audio) this.game.audio.playLevelComplete();
         this.setState(this.STATES.LEVEL_COMPLETE);
       }
     }
@@ -957,6 +1004,9 @@
       }
 
       player.render(ctx);
+      if (this.game.particles) {
+        this.game.particles.render(ctx);
+      }
       if (voltageSystem) {
         voltageSystem.render(ctx, arenaBounds);
       }
