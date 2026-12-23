@@ -1289,15 +1289,26 @@
       const unlocked = this.game.levelManager.getHighestUnlocked();
       const completed = this.game.levelManager.getCompletedCount();
       const totalScore = this.game.levelManager.getTotalBestScore();
+      const totalStars = this.game.levelManager.getTotalStars();
+      const maxStars = Conduit.Config.TOTAL_LEVELS * 3;
+      const allCleared = completed >= Conduit.Config.TOTAL_LEVELS;
 
       ctx.save();
-      this.theme.drawChamferPanel(ctx, { x: cx - 340, y: 42, width: 680, height: 38 }, '#243a61', 8);
+      this.theme.drawChamferPanel(
+        ctx,
+        { x: cx - 390, y: 42, width: 780, height: 38 },
+        allCleared ? Conduit.Config.COLORS.ACCENT_AMBER : '#243a61',
+        8
+      );
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillStyle = Conduit.Config.COLORS.ACCENT_CYAN;
+      ctx.fillStyle = allCleared
+        ? Conduit.Config.COLORS.ACCENT_AMBER
+        : Conduit.Config.COLORS.ACCENT_CYAN;
       ctx.font = '700 12px "Segoe UI", system-ui, sans-serif';
+      const prefix = allCleared ? '★ SUBSTATION MASTERED' : 'SUBSTATION GRID ONLINE';
       ctx.fillText(
-        `SUBSTATION GRID ONLINE  •  SECTORS UNLOCKED: ${unlocked}/5  •  CALIBRATED: ${completed}/5  •  TOTAL SCORE: ${totalScore}`,
+        `${prefix}  •  UNLOCKED: ${unlocked}/5  •  CALIBRATED: ${completed}/5  •  STARS: ${totalStars}/${maxStars}  •  SCORE: ${totalScore}`,
         cx,
         61
       );
@@ -1553,7 +1564,12 @@
       ctx.textAlign = 'center';
       ctx.fillStyle = Conduit.Config.COLORS.TEXT_SECONDARY;
       ctx.font = '500 12px "Segoe UI", system-ui, sans-serif';
-      ctx.fillText('Esc: Return to Main Menu  •  Enter / Click: Launch Selected Sector', cx, 592);
+      const totalStars = this.game.levelManager.getTotalStars();
+      ctx.fillText(
+        `Campaign Stars: ★ ${totalStars}/${Conduit.Config.TOTAL_LEVELS * 3}  •  Esc: Main Menu  •  Enter / Click: Launch Sector`,
+        cx,
+        592
+      );
       ctx.restore();
     }
 
@@ -1726,9 +1742,16 @@
           240
         );
       } else if (this.session.levelNumber === this.game.levelManager.getLevelCount()) {
+        const totalStars = this.game.levelManager.getTotalStars();
+        const totalTime = this.game.levelManager.getTotalBestTime();
+        const totalScore = this.game.levelManager.getTotalBestScore();
         ctx.fillStyle = Conduit.Config.COLORS.ACCENT_AMBER;
-        ctx.font = '700 13px "Segoe UI", system-ui, sans-serif';
-        ctx.fillText('ALL FIVE SUBSTATION SECTORS CALIBRATED!', cx, 240);
+        ctx.font = '700 12px "Segoe UI", system-ui, sans-serif';
+        ctx.fillText(
+          `CAMPAIGN COMPLETE  •  ★ ${totalStars}/15  •  ${totalScore} PTS  •  ${totalTime.toFixed(1)}s`,
+          cx,
+          240
+        );
       }
 
       const stars = this.session.lastStars || 0;
