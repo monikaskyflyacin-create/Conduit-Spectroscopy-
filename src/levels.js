@@ -543,58 +543,58 @@
             x: 405,
             y: 220,
             radius: 24,
-            angle: -0.32,
+            angle: 0.92,
             spread: 0.22,
             solid: true,
             label: 'SPEC-E1',
             rail: { axis: 'x', minX: 350, maxX: 470 },
             bands: [
-              { bandIndex: 4, angleOffset: 0.05, lateralOffset: -6, target: { x: 540, y: 130 } },
-              { bandIndex: 0, angleOffset: 0, lateralOffset: 0, target: { x: 560, y: 185 } },
-              { bandIndex: 1, angleOffset: -0.05, lateralOffset: 6, target: { x: 540, y: 240 } }
+              { bandIndex: 4, angleOffset: 0.05, lateralOffset: -6, target: { x: 486, y: 320 } },
+              { bandIndex: 0, angleOffset: 0, lateralOffset: 0, target: { x: 486, y: 392 } },
+              { bandIndex: 1, angleOffset: -0.05, lateralOffset: 6, target: { x: 486, y: 464 } }
             ]
           },
           {
             x: 795,
             y: 220,
             radius: 24,
-            angle: Math.PI + 0.32,
+            angle: Math.PI - 0.92,
             spread: 0.22,
             solid: true,
             label: 'SPEC-E2',
             rail: { axis: 'x', minX: 730, maxX: 850 },
             bands: [
-              { bandIndex: 4, angleOffset: -0.05, lateralOffset: -6, target: { x: 660, y: 130 } },
-              { bandIndex: 2, angleOffset: 0, lateralOffset: 0, target: { x: 640, y: 185 } },
-              { bandIndex: 3, angleOffset: 0.05, lateralOffset: 6, target: { x: 660, y: 240 } }
+              { bandIndex: 4, angleOffset: -0.05, lateralOffset: -6, target: { x: 714, y: 320 } },
+              { bandIndex: 2, angleOffset: 0, lateralOffset: 0, target: { x: 714, y: 392 } },
+              { bandIndex: 3, angleOffset: 0.05, lateralOffset: 6, target: { x: 714, y: 464 } }
             ]
           },
           {
             x: 405,
             y: 564,
             radius: 24,
-            angle: 0.32,
+            angle: -0.92,
             spread: 0.22,
             solid: true,
             label: 'SPEC-E3',
             rail: { axis: 'x', minX: 350, maxX: 470 },
             bands: [
-              { bandIndex: 4, angleOffset: 0.04, lateralOffset: -6, target: { x: 545, y: 540 } },
-              { bandIndex: 0, angleOffset: -0.04, lateralOffset: 6, target: { x: 545, y: 600 } }
+              { bandIndex: 4, angleOffset: 0.04, lateralOffset: -6 },
+              { bandIndex: 0, angleOffset: -0.04, lateralOffset: 6 }
             ]
           },
           {
             x: 795,
             y: 564,
             radius: 24,
-            angle: Math.PI - 0.32,
+            angle: Math.PI + 0.92,
             spread: 0.22,
             solid: true,
             label: 'SPEC-E4',
             rail: { axis: 'x', minX: 730, maxX: 850 },
             bands: [
-              { bandIndex: 4, angleOffset: -0.04, lateralOffset: -6, target: { x: 655, y: 540 } },
-              { bandIndex: 3, angleOffset: 0.04, lateralOffset: 6, target: { x: 655, y: 600 } }
+              { bandIndex: 4, angleOffset: -0.04, lateralOffset: -6 },
+              { bandIndex: 3, angleOffset: 0.04, lateralOffset: 6 }
             ]
           }
         ],
@@ -604,7 +604,8 @@
             y: 294,
             width: 24,
             height: 196,
-            element: 'VIOLET',
+            element: 'MERCURY',
+            elementSymbol: 'Hg',
             absorptionPattern: [4, 0, 1]
           },
           {
@@ -612,7 +613,8 @@
             y: 294,
             width: 24,
             height: 196,
-            element: 'VIOLET',
+            element: 'POTASSIUM',
+            elementSymbol: 'K',
             absorptionPattern: [4, 2, 3]
           }
         ]
