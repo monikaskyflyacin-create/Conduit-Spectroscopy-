@@ -8,9 +8,10 @@
 
   Conduit.Config = Object.freeze({
     GAME_TITLE: 'CONDUIT SPECTROSCOPE',
-    VERSION: 'Phase 23 — Kinetic Impact Micro-Shake',
+    VERSION: 'Phase 24 — Reduced-Motion Accessibility & Preferences',
     TOTAL_LEVELS: 5,
     STORAGE_KEY: 'conduit_spectroscope_progress_v1',
+    PREFS_STORAGE_KEY: 'conduit_spectroscope_prefs_v1',
 
     VIEWPORT: Object.freeze({
       WIDTH: 1200,

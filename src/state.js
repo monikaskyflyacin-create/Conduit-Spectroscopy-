@@ -62,7 +62,43 @@
       this.lockedShakeIndex = -1;
       this.shakeIntensity = 0;
       this.shakeTimer = 0;
-      this.reducedMotion = false;
+      this.reducedMotion = this._loadReducedMotionPref();
+    }
+
+    _loadReducedMotionPref() {
+      try {
+        const raw = global.localStorage.getItem(Conduit.Config.PREFS_STORAGE_KEY);
+        if (raw) {
+          const prefs = JSON.parse(raw);
+          if (typeof prefs.reducedMotion === 'boolean') return prefs.reducedMotion;
+        }
+        if (
+          typeof global.matchMedia === 'function' &&
+          global.matchMedia('(prefers-reduced-motion: reduce)').matches
+        ) {
+          return true;
+        }
+      } catch (_err) {
+        // Ignore storage or matchMedia errors
+      }
+      return false;
+    }
+
+    toggleReducedMotion() {
+      this.reducedMotion = !this.reducedMotion;
+      if (this.reducedMotion) {
+        this.shakeTimer = 0;
+        this.shakeIntensity = 0;
+      }
+      try {
+        global.localStorage.setItem(
+          Conduit.Config.PREFS_STORAGE_KEY,
+          JSON.stringify({ reducedMotion: this.reducedMotion })
+        );
+      } catch (_err) {
+        // Ignore storage write errors
+      }
+      return this.reducedMotion;
     }
 
     /**
@@ -185,9 +221,17 @@
         if (this.shakeTimer === 0) this.shakeIntensity = 0;
       }
 
-      // Global debug HUD toggle (F3) & audio mute toggle (M)
+      // Global debug HUD toggle (F3), reduced motion toggle (F4), & audio mute toggle (M)
       if (this.game.input.wasKeyPressed('F3')) {
         this.game.hud.toggleDebug();
+      }
+      if (this.game.input.wasKeyPressed('F4')) {
+        const rm = this.toggleReducedMotion();
+        this.showBanner(
+          rm ? 'REDUCED MOTION ENABLED [F4]' : 'FULL MOTION ENABLED [F4]',
+          Conduit.Config.COLORS.ACCENT_CYAN,
+          1.6
+        );
       }
       if (this.game.input.wasKeyPressed('KeyM') && this.game.audio) {
         const muted = this.game.audio.toggleMute();
@@ -1272,7 +1316,7 @@
       ctx.fillStyle = Conduit.Config.COLORS.TEXT_SECONDARY;
       ctx.font = '500 12px "Segoe UI", system-ui, sans-serif';
       ctx.fillText(
-        'NAVIGATION: ↑/↓ or Mouse  •  Enter / Click Confirm  •  L Level Select  •  I Instructions  •  R Restart  •  1–5 Quick Sector',
+        'NAVIGATION: ↑/↓ or Mouse  •  Enter Confirm  •  L Levels  •  I Instructions  •  M Audio  •  F4 Motion  •  1–5 Sector',
         cx,
         632
       );
@@ -1518,7 +1562,7 @@
           lines: [
             '• Five escalating substation sectors span 138 kV (Cyan 488nm) through 765 kV (Violet 405nm).',
             '• Sector 01 begins unlocked; calibrating any sector unlocks the next chamber in Level Selection.',
-            '• Use RESTART on the Main Menu to clear saved unlocks and reboot progression from Sector 01.'
+            '• Accessibility: [M] toggles Audio SFX, [F4] toggles Reduced Motion, [F3] toggles Debug HUD.'
           ]
         }
       ];
